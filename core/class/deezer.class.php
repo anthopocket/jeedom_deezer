@@ -417,6 +417,15 @@ class deezer extends eqLogic {
     return $cmd;
   }
 
+  // Nom de l'Echo pilotée (pour l'affichage dans les tuiles)
+  public function echoName() {
+    try {
+      return $this->alexaTextCmd()->getEqLogic()->getName();
+    } catch (Exception $e) {
+      return $this->getName();
+    }
+  }
+
   public function sendToAlexa($_text) {
     log::add('deezer', 'info', $this->getHumanName() . ' -> « ' . $_text . ' »');
     $this->alexaTextCmd()->execCmd(array('message' => $_text, 'title' => ''));

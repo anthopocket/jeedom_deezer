@@ -46,6 +46,9 @@ try {
   if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'deezer') {
     throw new Exception(__('Équipement introuvable', __FILE__));
   }
+  if ($action == 'echo') {
+    ajax::success(array('name' => $eqLogic->echoName()));
+  }
   if ($action == 'play') {
     if (init('type') == 'quick') {
       $cmd = $eqLogic->getCmd('action', init('id'));
