@@ -27,10 +27,10 @@ Dans le widget et la tuile Tuiles, le nom de l'Echo en haut est un **sélecteur*
 
 ## Widget (style appli de streaming)
 Barre du bas : **Accueil**, **Explorer**, **Rechercher**, **Ma musique**, avec un mini-lecteur au-dessus.
-- **Accueil** : Flow, Coups de cœur, mes playlists, nouveautés, top titres, top albums, playlists du moment, top artistes, top mixes, top podcasts.
-- **Explorer** : tous les genres (nouveautés, tops, artistes, mixes et podcasts du genre) et tous les mixes Deezer.
-- **Rechercher** : recherche instantanée, filtres Tout / Titres / Artistes / Albums / Playlists / Podcasts / Mixes.
-- **Ma musique** : mes playlists, albums, artistes, podcasts, titres coups de cœur et titres les plus écoutés (profil public).
+- **Accueil** : Flow, Coups de cœur, mes playlists, nouveautés, top titres, top albums, playlists du moment, top artistes, top mixes.
+- **Explorer** : tous les genres (nouveautés, tops, artistes et mixes du genre) et tous les mixes Deezer.
+- **Rechercher** : recherche instantanée, filtres Tout / Titres / Artistes / Albums / Playlists / Mixes.
+- **Ma musique** : mes playlists, albums, artistes, titres coups de cœur et titres les plus écoutés (profil public).
 - **Pages** album, playlist, artiste (titres populaires, discographie, artistes similaires, playlists, mix), mix et podcast (épisodes), avec un gros bouton Lecture.
 - **Mini-lecteur** : précédent, lecture/pause, suivant ; flèche pour aléatoire, volume - / + et répéter.
 
@@ -50,3 +50,5 @@ Un clic sur un titre ou un épisode le lance ; un clic sur une pochette ouvre sa
 - Le Flow et les playlists privées ne sont pas lisibles sans connexion OAuth : le Flow est lancé directement par Alexa.
 - Les données de « Ma musique » n'apparaissent que si elles sont publiques sur votre profil Deezer.
 - Les phrases pour les mixes, podcasts et épisodes dépendent de ce qu'Alexa comprend : ajustez-les dans la configuration si besoin.
+
+- Les **podcasts** ne sont pas proposés : la skill Deezer d'Alexa ne lit pas les podcasts.

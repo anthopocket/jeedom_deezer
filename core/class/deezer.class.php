@@ -205,7 +205,6 @@ class deezer extends eqLogic {
         $s[] = self::section(__('Playlists du moment', __FILE__), 'row', 'chart/0/playlists', 'playlist', array('limit' => 20));
         $s[] = self::section(__('Top artistes', __FILE__), 'round', 'chart/0/artists', 'artist', array('limit' => 20));
         $s[] = self::section(__('Top mixes', __FILE__), 'row', 'radio/top', 'radio', array('limit' => 20));
-        $s[] = self::section(__('Top podcasts', __FILE__), 'row', 'chart/0/podcasts', 'podcast', array('limit' => 20));
         break;
 
       case 'explore':
@@ -223,7 +222,6 @@ class deezer extends eqLogic {
         $s[] = self::section(__('Playlists', __FILE__), 'row', 'editorial/' . $id . '/charts', 'playlist', array(), 'playlists');
         $s[] = self::section(__('Artistes', __FILE__), 'round', 'genre/' . $id . '/artists', 'artist');
         $s[] = self::section(__('Mixes', __FILE__), 'row', 'genre/' . $id . '/radios', 'radio');
-        $s[] = self::section(__('Podcasts', __FILE__), 'row', 'genre/' . $id . '/podcasts', 'podcast');
         break;
 
       case 'library':
@@ -238,7 +236,6 @@ class deezer extends eqLogic {
         $s[] = self::section(__('Mes playlists', __FILE__), 'list', $u . '/playlists', 'playlist', array('limit' => 100));
         $s[] = self::section(__('Mes albums', __FILE__), 'row', $u . '/albums', 'album', array('limit' => 50));
         $s[] = self::section(__('Mes artistes', __FILE__), 'round', $u . '/artists', 'artist', array('limit' => 50));
-        $s[] = self::section(__('Mes podcasts', __FILE__), 'row', $u . '/podcasts', 'podcast', array('limit' => 50));
         $s[] = self::section(__('Mes titres coups de cœur', __FILE__), 'list', $u . '/tracks', 'track', array('limit' => 100));
         $s[] = self::section(__('Mes titres les plus écoutés', __FILE__), 'list', $u . '/charts/tracks', 'track', array('limit' => 25));
         break;
@@ -248,7 +245,7 @@ class deezer extends eqLogic {
         if ($q == '') break;
         $types = array('track' => array(__('Titres', __FILE__), 'list'), 'artist' => array(__('Artistes', __FILE__), 'round'),
           'album' => array(__('Albums', __FILE__), 'row'), 'playlist' => array(__('Playlists', __FILE__), 'row'),
-          'podcast' => array(__('Podcasts', __FILE__), 'row'), 'radio' => array(__('Mixes', __FILE__), 'row'));
+'radio' => array(__('Mixes', __FILE__), 'row'));
         $only = isset($types[$_id]) ? $_id : '';
         foreach ($types as $type => $t) {
           if ($only != '' && $only != $type) continue;

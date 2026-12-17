@@ -325,10 +325,10 @@
         var box = el('div', 'dz-sbox')
         var input = el('input')
         input.type = 'search'
-        input.placeholder = 'Artistes, titres, podcasts...'
+        input.placeholder = 'Artistes, titres, albums...'
         input.value = current.q || ''
         var chips = el('div', 'dz-chips')
-        var filters = [['', 'Tout'], ['track', 'Titres'], ['artist', 'Artistes'], ['album', 'Albums'], ['playlist', 'Playlists'], ['podcast', 'Podcasts'], ['radio', 'Mixes']]
+        var filters = [['', 'Tout'], ['track', 'Titres'], ['artist', 'Artistes'], ['album', 'Albums'], ['playlist', 'Playlists'], ['radio', 'Mixes']]
         filters.forEach(function (f) {
           var c = el('a', f[0] == searchFilter ? 'dz-on' : '', f[1])
           c.addEventListener('click', function () {
