@@ -478,8 +478,29 @@ class deezer extends eqLogic {
   }
 
   public function sendToAlexa($_text) {
-    log::add('deezer', 'info', $this->getHumanName() . ' -> « ' . $_text . ' »');
-    $this->alexaTextCmd()->execCmd(array('message' => $_text, 'title' => ''));
+    $cmd = $this->alexaTextCmd();
+    log::add('deezer', 'info', $this->getHumanName() . ' [' . $this->echoName() . ' via ' . $cmd->getHumanName() . '] -> « ' . $_text . ' »');
+    $cmd->execCmd(array('message' => $_text, 'title' => ''));
+  }
+
+  // Exécute une commande de l'équipement en gardant l'Echo / le groupe choisi
+  public function control($_logicalId, $_options = array()) {
+    switch ($_logicalId) {
+      case 'play':
+        return $this->playText($_options['message'] ?? '');
+      case 'flow':
+      case 'favorites':
+        return $this->quick($_logicalId);
+      case 'vol_up':
+        return $this->setVolume($this->volumeTarget(10));
+      case 'vol_down':
+        return $this->setVolume($this->volumeTarget(-10));
+      case 'volume':
+        return $this->setVolume($_options['slider'] ?? 30);
+      default:
+        $phrase = self::controlPhrase($_logicalId);
+        if ($phrase != '') $this->sendToAlexa($phrase);
+    }
   }
 
   // Volume : réglage de l'Echo / du groupe visé
@@ -612,28 +633,6 @@ class deezerCmd extends cmd {
 
   public function execute($_options = array()) {
     if ($this->getType() != 'action') return;
-    /** @var deezer $eqLogic */
-    $eqLogic = $this->getEqLogic();
-    switch ($this->getLogicalId()) {
-      case 'play':
-        $eqLogic->playText($_options['message'] ?? '');
-        return;
-      case 'flow':
-      case 'favorites':
-        $eqLogic->quick($this->getLogicalId());
-        return;
-      case 'vol_up':
-        $eqLogic->setVolume($eqLogic->volumeTarget(10));
-        return;
-      case 'vol_down':
-        $eqLogic->setVolume($eqLogic->volumeTarget(-10));
-        return;
-      case 'volume':
-        $eqLogic->setVolume($_options['slider'] ?? 30);
-        return;
-      default:
-        $phrase = deezer::controlPhrase($this->getLogicalId());
-        if ($phrase != '') $eqLogic->sendToAlexa($phrase);
-    }
+    $this->getEqLogic()->control($this->getLogicalId(), $_options);
   }
 }

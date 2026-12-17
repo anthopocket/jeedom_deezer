@@ -74,7 +74,8 @@ try {
       $target = $eqLogic->volumeTarget(init('what') == 'vol_up' ? 10 : -10);
       answerThenRun(array('volume' => $target), function () use ($eqLogic, $target) { $eqLogic->setVolume($target); });
     }
-    answerThenRun(true, function () use ($cmd) { $cmd->execCmd(); });
+    $what = init('what');
+    answerThenRun(true, function () use ($eqLogic, $what) { $eqLogic->control($what); });
   }
 
   throw new Exception(__('Aucune méthode correspondante à', __FILE__) . ' : ' . $action);
