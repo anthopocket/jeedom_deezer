@@ -1,4 +1,31 @@
 <?php
+// Répond tout de suite au widget, puis envoie l'ordre à Alexa :
+// l'affichage n'attend plus le plugin Alexa.
+function answerThenRun($_result, $_run) {
+  ignore_user_abort(true);
+  set_time_limit(60);
+  session_write_close();
+  $body = json_encode(array('state' => 'ok', 'result' => $_result));
+  if (function_exists('fastcgi_finish_request')) {
+    echo $body;
+    fastcgi_finish_request();            // PHP-FPM
+  } else {
+    while (ob_get_level() > 0) ob_end_clean();
+    header('Content-Type: application/json');
+    header('Content-Encoding: none');    // évite que la compression retienne la réponse
+    header('Connection: close');
+    header('Content-Length: ' . strlen($body));
+    echo $body;
+    flush();                             // Apache + mod_php
+  }
+  try {
+    $_run();
+  } catch (Exception $e) {
+    log::add('deezer', 'error', $e->getMessage());
+  }
+  die();
+}
+
 try {
   require_once dirname(__FILE__) . '/../../../../core/php/core.inc.php';
   include_file('core', 'authentification', 'php');
@@ -21,17 +48,21 @@ try {
   }
   if ($action == 'play') {
     if (init('type') == 'quick') {
-      ajax::success($eqLogic->quick(init('id')));
+      $cmd = $eqLogic->getCmd('action', init('id'));
+      $prepared = array('label' => is_object($cmd) ? $cmd->getName() : init('id'), 'cover' => '');
+      $run = function () use ($eqLogic) { $eqLogic->quick(init('id')); };
+    } else {
+      $prepared = deezer::prepare(init('type'), init('id'));
+      $run = function () use ($eqLogic, $prepared) { $eqLogic->launch($prepared); };
     }
-    ajax::success($eqLogic->playItem(init('type'), init('id')));
+    answerThenRun($prepared, $run);
   }
   if ($action == 'control') {
     $cmd = $eqLogic->getCmd('action', init('what'));
     if (!is_object($cmd)) {
       throw new Exception(__('Commande inconnue', __FILE__) . ' : ' . init('what'));
     }
-    $cmd->execCmd();
-    ajax::success(true);
+    answerThenRun(true, function () use ($cmd) { $cmd->execCmd(); });
   }
 
   throw new Exception(__('Aucune méthode correspondante à', __FILE__) . ' : ' . $action);

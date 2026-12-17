@@ -185,6 +185,9 @@
       }
       function play(it) {
         toast('▶ ' + it.title)
+        // Affichage immédiat, corrigé ensuite par la réponse du serveur
+        var label = (it.artist && it.artist != it.title && it.type != 'playlist') ? it.title + ' - ' + it.artist : it.title
+        setNow(label, it.big || it.img || '')
         call({ action: 'play', type: it.type, id: it.id }, function (r) { setNow(r.label, r.cover) })
       }
       function control(what) {

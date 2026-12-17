@@ -94,10 +94,12 @@ class deezer extends eqLogic {
         $it['big'] = $_d['album']['cover_medium'] ?? '';
         $it['duration'] = self::duration($_d['duration'] ?? null);
         $it['explicit'] = !empty($_d['explicit_lyrics']) ? 1 : 0;
+        $it['artist'] = $_d['artist']['name'] ?? '';
         break;
       case 'album':
         $it['title'] = $_d['title'] ?? '';
         $it['sub'] = $_d['artist']['name'] ?? (isset($_d['release_date']) ? substr($_d['release_date'], 0, 4) : '');
+        $it['artist'] = $_d['artist']['name'] ?? '';
         $it['img'] = $_d['cover_small'] ?? '';
         $it['big'] = $_d['cover_medium'] ?? '';
         break;
@@ -114,6 +116,7 @@ class deezer extends eqLogic {
         $it['img'] = $_d['picture_small'] ?? '';
         $it['big'] = $_d['picture_medium'] ?? '';
         $it['mine'] = (self::userId() != '' && isset($owner['id']) && (string) $owner['id'] == self::userId()) ? 1 : 0;
+        $it['artist'] = $owner['name'] ?? '';
         break;
       case 'radio':
         $it['title'] = $_d['title'] ?? '';
@@ -132,6 +135,7 @@ class deezer extends eqLogic {
         $it['sub'] = trim(substr($_d['release_date'] ?? '', 0, 10) . ' · ' . self::duration($_d['duration'] ?? null), ' ·');
         $it['img'] = $_d['picture_small'] ?? ($_d['podcast']['picture_small'] ?? '');
         $it['big'] = $_d['picture_medium'] ?? ($_d['podcast']['picture_medium'] ?? '');
+        $it['artist'] = $_d['podcast']['title'] ?? '';
         break;
       case 'genre':
         $it['title'] = $_d['name'] ?? '';
@@ -140,6 +144,12 @@ class deezer extends eqLogic {
         break;
       default:
         return null;
+    }
+    // Mémorisé 1 h : un clic sur cet élément n'aura pas besoin de rappeler Deezer
+    $known = cache::byKey('deezer::it::' . $_type . '::' . $it['id'])->getValue('');
+    $keep = array('title' => $it['title'], 'artist' => $it['artist'] ?? '', 'cover' => $it['big'], 'mine' => $it['mine'] ?? 0);
+    if ($known == '' || ($keep['artist'] != '' && $keep['cover'] != '')) {
+      cache::set('deezer::it::' . $_type . '::' . $it['id'], json_encode($keep), 3600);
     }
     return $it;
   }
@@ -305,69 +315,50 @@ class deezer extends eqLogic {
 
   /* ================= Lecture ================= */
 
-  // Relit l'élément chez Deezer par son ID pour avoir le nom exact, puis l'envoie à Alexa
-  public function playItem($_type, $_id) {
-    $id = intval($_id);
-    $artist = '';
-    switch ($_type) {
-      case 'track':
-        $d = self::api('track/' . $id);
-        $title = $d['title'] ?? '';
-        $artist = $d['artist']['name'] ?? '';
-        $phrase = self::phrase('tpl_track', self::clean($title), $artist);
-        $cover = $d['album']['cover_medium'] ?? '';
-        break;
-      case 'album':
-        $d = self::api('album/' . $id);
-        $title = $d['title'] ?? '';
-        $artist = $d['artist']['name'] ?? '';
-        $phrase = self::phrase('tpl_album', self::clean($title), $artist);
-        $cover = $d['cover_medium'] ?? '';
-        break;
-      case 'artist':
-        $d = self::api('artist/' . $id);
-        $title = $d['name'] ?? '';
-        $phrase = self::phrase('tpl_artist', '', $title);
-        $cover = $d['picture_medium'] ?? '';
-        break;
-      case 'playlist':
-        $d = self::api('playlist/' . $id);
-        $title = $d['title'] ?? '';
-        $artist = $d['creator']['name'] ?? '';
-        $item = self::item('playlist', $d);
-        $phrase = self::phrase(!empty($item['mine']) ? 'tpl_myplaylist' : 'tpl_playlist', $title, $artist);
-        $cover = $d['picture_medium'] ?? '';
-        break;
-      case 'radio':
-        $d = self::api('radio/' . $id);
-        $title = $d['title'] ?? '';
-        $phrase = self::phrase('tpl_radio', $title);
-        $cover = $d['picture_medium'] ?? '';
-        break;
-      case 'podcast':
-        $d = self::api('podcast/' . $id);
-        $title = $d['title'] ?? '';
-        $phrase = self::phrase('tpl_podcast', $title);
-        $cover = $d['picture_medium'] ?? '';
-        break;
-      case 'episode':
-        $d = self::api('episode/' . $id);
-        $title = $d['title'] ?? '';
-        $artist = $d['podcast']['title'] ?? '';
-        $phrase = self::phrase('tpl_episode', $title, $artist);
-        $cover = $d['picture_medium'] ?? ($d['podcast']['picture_medium'] ?? '');
-        break;
-      default:
-        throw new Exception(__('Type non jouable', __FILE__) . ' : ' . $_type);
+  // Prépare la phrase exacte : depuis le cache (élément déjà affiché), sinon relu chez Deezer par son ID
+  public static function prepare($_type, $_id) {
+    $types = array('track', 'album', 'artist', 'playlist', 'radio', 'podcast', 'episode');
+    if (!in_array($_type, $types)) {
+      throw new Exception(__('Type non jouable', __FILE__) . ' : ' . $_type);
     }
+    $id = intval($_id);
+    $known = cache::byKey('deezer::it::' . $_type . '::' . $id)->getValue('');
+    $it = ($known != '') ? json_decode($known, true) : null;
+    if (!is_array($it) || ($_type != 'artist' && $_type != 'radio' && $_type != 'podcast' && ($it['artist'] ?? '') == '')) {
+      $full = self::item($_type, self::api($_type . '/' . $id));
+      $it = array('title' => $full['title'] ?? '', 'artist' => $full['artist'] ?? '', 'cover' => $full['big'] ?? '', 'mine' => $full['mine'] ?? 0);
+    }
+    $title = $it['title'];
+    $artist = $it['artist'] ?? '';
     if ($title == '') {
       throw new Exception(__('Élément introuvable chez Deezer', __FILE__));
     }
-    $this->sendToAlexa($phrase);
-    $label = ($artist != '' && $artist != $title) ? $title . ' - ' . $artist : $title;
-    $this->checkAndUpdateCmd('nowplaying', $label);
-    $this->checkAndUpdateCmd('cover', $cover);
-    return array('label' => $label, 'cover' => $cover, 'phrase' => $phrase);
+    switch ($_type) {
+      case 'track':    $phrase = self::phrase('tpl_track', self::clean($title), $artist); break;
+      case 'album':    $phrase = self::phrase('tpl_album', self::clean($title), $artist); break;
+      case 'artist':   $phrase = self::phrase('tpl_artist', '', $title); $artist = ''; break;
+      case 'playlist': $phrase = self::phrase(!empty($it['mine']) ? 'tpl_myplaylist' : 'tpl_playlist', $title, $artist); break;
+      case 'radio':    $phrase = self::phrase('tpl_radio', $title); $artist = ''; break;
+      case 'podcast':  $phrase = self::phrase('tpl_podcast', $title); $artist = ''; break;
+      case 'episode':  $phrase = self::phrase('tpl_episode', $title, $artist); break;
+    }
+    $label = ($artist != '' && $artist != $title && $_type != 'playlist') ? $title . ' - ' . $artist : $title;
+    return array('label' => $label, 'cover' => $it['cover'] ?? '', 'phrase' => $phrase);
+  }
+
+  // Envoie la phrase à Alexa et met à jour « En cours »
+  public function launch($_prepared) {
+    $start = microtime(true);
+    $this->sendToAlexa($_prepared['phrase']);
+    log::add('deezer', 'debug', 'Envoi à Alexa : ' . round((microtime(true) - $start) * 1000) . ' ms');
+    $this->checkAndUpdateCmd('nowplaying', $_prepared['label']);
+    $this->checkAndUpdateCmd('cover', $_prepared['cover']);
+  }
+
+  public function playItem($_type, $_id) {
+    $prepared = self::prepare($_type, $_id);
+    $this->launch($prepared);
+    return $prepared;
   }
 
   // Texte libre (scénarios) : on cherche chez Deezer et on prend le 1er résultat exact.
