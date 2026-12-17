@@ -65,6 +65,11 @@ try {
     }
     answerThenRun($prepared, $run);
   }
+  if ($action == 'transfer') {
+    $from = explode(':', (string) init('from'));
+    $to = $target[1] ?? null;
+    answerThenRun(true, function () use ($eqLogic, $from, $to) { $eqLogic->transfer($from[1] ?? null, $to); });
+  }
   if ($action == 'control') {
     $cmd = $eqLogic->getCmd('action', init('what'));
     if (!is_object($cmd)) {

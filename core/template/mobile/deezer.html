@@ -434,7 +434,11 @@
           if (t.group) a.appendChild(el('small', '', 'groupe'))
           a.addEventListener('click', function (e) {
             e.stopPropagation()
+            var from = target
             setTarget(t)
+            if (playing && from != target && String(from).split(':')[0] == String(target).split(':')[0]) {
+              call({ action: 'transfer', from: from }, function () { toast('Musique basculée sur ' + (t.echo || t.name)) })
+            }
             menu.querySelectorAll('a').forEach(function (x) { x.classList.remove('dz-on') })
             a.classList.add('dz-on')
             menu.classList.remove('dz-open')

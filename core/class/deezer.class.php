@@ -349,7 +349,7 @@ class deezer extends eqLogic {
       case 'episode':  $phrase = self::phrase('tpl_episode', $title, $artist); break;
     }
     $label = ($artist != '' && $artist != $title && $_type != 'playlist') ? $title . ' - ' . $artist : $title;
-    return array('label' => $label, 'cover' => $it['cover'] ?? '', 'phrase' => $phrase);
+    return array('label' => $label, 'cover' => $it['cover'] ?? '', 'phrase' => $phrase, 'type' => $_type, 'id' => $id);
   }
 
   /* ---------- Cibles : Echo et groupes cochés dans l'équipement ---------- */
@@ -398,6 +398,30 @@ class deezer extends eqLogic {
     log::add('deezer', 'debug', 'Envoi à Alexa : ' . round((microtime(true) - $start) * 1000) . ' ms');
     $this->checkAndUpdateCmd('nowplaying', $_prepared['label']);
     $this->checkAndUpdateCmd('cover', $_prepared['cover']);
+    $this->remember(array('type' => $_prepared['type'] ?? '', 'id' => $_prepared['id'] ?? ''));
+  }
+
+  private function remember($_what) {
+    cache::set('deezer::last::' . $this->getId(), json_encode($_what), 86400);
+  }
+
+  // Bascule : pause sur l'ancienne enceinte, puis même lecture sur la nouvelle
+  public function transfer($_fromAlexaId, $_toAlexaId) {
+    $last = json_decode(cache::byKey('deezer::last::' . $this->getId())->getValue(''), true);
+    if (!is_array($last) || ($last['type'] ?? '') == '') {
+      throw new Exception(__('Rien à basculer : aucune lecture lancée depuis Jeedom', __FILE__));
+    }
+    $this->useTarget($_fromAlexaId);
+    try {
+      $this->control('pause');
+    } catch (Exception $e) {
+      log::add('deezer', 'warning', 'Pause avant bascule : ' . $e->getMessage());
+    }
+    $this->useTarget($_toAlexaId);
+    if ($last['type'] == 'quick') {
+      return $this->quick($last['id']);
+    }
+    return $this->playItem($last['type'], $last['id']);
   }
 
   public function playItem($_type, $_id) {
@@ -440,6 +464,7 @@ class deezer extends eqLogic {
     $this->sendToAlexa($this->withTarget(self::phrase($_what == 'flow' ? 'tpl_flow' : 'tpl_favorites')));
     $this->checkAndUpdateCmd('nowplaying', $labels[$_what] ?? $_what);
     $this->checkAndUpdateCmd('cover', '');
+    $this->remember(array('type' => 'quick', 'id' => $_what));
     return array('label' => $labels[$_what] ?? $_what, 'cover' => '');
   }
 
