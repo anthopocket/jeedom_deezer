@@ -11,7 +11,11 @@
   "hasDependency": false,
   "hasOwnDeamon": false,
   "maxDependancyInstallTime": 0,
-  "changelog": "",
-  "documentation": "",
-  "language": ["fr_FR"]
+  "changelog": "https://github.com/anthopocket/jeedom_deezer/blob/beta/docs/fr_FR/changelog.md",
+  "documentation": "https://github.com/anthopocket/jeedom_deezer/blob/beta/docs/fr_FR/index.md",
+  "language": [
+    "fr_FR"
+  ],
+  "changelog_beta": "https://github.com/anthopocket/jeedom_deezer/blob/beta/docs/fr_FR/changelog.md",
+  "documentation_beta": "https://github.com/anthopocket/jeedom_deezer/blob/beta/docs/fr_FR/index.md"
 }
