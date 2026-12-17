@@ -1,19 +1,5 @@
 /* Plugin Deezer — JavaScript pur (sans jQuery) */
 
-// Choix de la « Commande Texte » Alexa
-document.getElementById('bt_dzSelectCmd')?.addEventListener('click', function () {
-  jeedom.cmd.getSelectModal({ cmd: { type: 'action', subType: 'message' } }, function (result) {
-    document.querySelector('.eqLogicAttr[data-l1key="configuration"][data-l2key="alexaCmd"]').value = result.human
-  })
-})
-
-// Choix de la commande de volume (slider)
-document.getElementById('bt_dzSelectVol')?.addEventListener('click', function () {
-  jeedom.cmd.getSelectModal({ cmd: { type: 'action', subType: 'slider' } }, function (result) {
-    document.querySelector('.eqLogicAttr[data-l1key="configuration"][data-l2key="volumeCmd"]').value = result.human
-  })
-})
-
 function addCmdToTable(_cmd) {
   if (!isset(_cmd)) var _cmd = { configuration: {} }
   if (!isset(_cmd.configuration)) _cmd.configuration = {}

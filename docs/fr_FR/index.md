@@ -13,17 +13,14 @@ C'est l'Echo qui lit Deezer elle-même : rien n'est exposé sur Internet, pas de
   Vos playlists doivent être **publiques** pour apparaître (l'API publique de Deezer ne voit pas les privées).
 - **Phrases** : modifiables si Alexa comprend mal (variables `{titre}` et `{artiste}`).
 
-## Équipement (une par Echo)
-Ajouter une Echo, puis choisir sa « Commande Texte » Alexa (bouton liste).
+## Équipement (un seul suffit)
+Ajoutez un équipement, puis **cochez les Echo et les groupes** du plugin Alexa à proposer (ex. Echo RDC, Echo Spot, Partout).
+Le premier coché est utilisé par défaut et par les scénarios. Dans le widget et la tuile, le nom en haut est un sélecteur pour choisir où jouer.
 
 ## Jouer sur plusieurs Echo à la fois
 Deezer n'accepte qu'un seul flux à la fois par compte : lancer sur deux Echo séparément coupe la première.
-Pour jouer partout, synchronisé :
-1. Dans l'appli Alexa : Appareils › + › Combiner des haut-parleurs › **Musique multipièce**, choisir les Echo et nommer le groupe (ex. « Partout »).
-2. Dans le plugin : ajouter un équipement (ex. « Deezer Partout »), choisir la Commande Texte d'une des Echo du groupe, et écrire le nom du groupe dans **Groupe multipièce Alexa**.
-3. Optionnel : **Commande de volume** = le réglage de volume du groupe dans le plugin Alexa.
-
-Dans le widget et la tuile Tuiles, le nom de l'Echo en haut est un **sélecteur** : Echo RDC, Echo Spot, Partout… Le choix est mémorisé sur chaque écran.
+Pour jouer partout, synchronisé, il faut un **groupe audio multipièce** Alexa (ex. « Partout », souvent créé d'office ; sinon Appareils › + › Combiner des haut-parleurs › Musique multipièce).
+Cochez ce groupe dans l'équipement (il apparaît comme « Groupe ») et, si besoin, écrivez son nom exact dans l'appli Alexa. La musique est demandée à la première Echo cochée, « sur » le groupe, et le volume utilise le réglage du groupe.
 
 ## Widget (style appli de streaming)
 Barre du bas : **Accueil**, **Explorer**, **Rechercher**, **Ma musique**, avec un mini-lecteur au-dessus.

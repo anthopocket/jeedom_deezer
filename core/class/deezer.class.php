@@ -352,9 +352,41 @@ class deezer extends eqLogic {
     return array('label' => $label, 'cover' => $it['cover'] ?? '', 'phrase' => $phrase);
   }
 
-  // Groupe multipièce Alexa visé par cet équipement (vide = l'Echo seule)
+  /* ---------- Cibles : Echo et groupes cochés dans l'équipement ---------- */
+
+  private $alexaId = null;   // Echo / groupe visé pour cette requête
+
+  public function useTarget($_alexaId) {
+    $this->alexaId = ($_alexaId !== null && $_alexaId !== '') ? intval($_alexaId) : null;
+  }
+
+  // Echo / groupes cochés : id, nom, commande texte, réglage volume, groupe, nom du groupe
+  public function targetList() {
+    $list = array();
+    foreach (eqLogic::byType('alexaapiv2') as $a) {
+      if (!$this->getConfiguration('target_' . $a->getId())) continue;
+      $text = $a->getCmd('action', 'sendTextCommand');
+      $gname = trim($this->getConfiguration('groupname_' . $a->getId()));
+      if ($gname == '') $gname = trim(preg_replace('/^alexa\s+/i', '', $a->getName()));
+      $list[] = array('id' => $a->getId(), 'name' => is_object($text) ? $a->getName() : $gname, 'text' => is_object($text) ? $text : null,
+        'volume' => $a->getCmd('action', 'setSpeakerVolume'), 'group' => !is_object($text), 'groupName' => $gname);
+    }
+    return $list;
+  }
+
+  private function currentTarget() {
+    $list = $this->targetList();
+    if (count($list) == 0) return null;
+    foreach ($list as $t) {
+      if ($this->alexaId !== null && $t['id'] == $this->alexaId) return $t;
+    }
+    return $list[0];
+  }
+
+  // Pour un groupe : on ajoute son nom à la phrase (« … sur Partout »)
   public function withTarget($_phrase) {
-    $group = trim($this->getConfiguration('group'));
+    $t = $this->currentTarget();
+    $group = ($t !== null) ? ($t['group'] ? $t['groupName'] : '') : trim($this->getConfiguration('group'));
     if ($group == '') return $_phrase;
     return $_phrase . ' ' . str_replace('{groupe}', $group, self::phrase('tpl_group'));
   }
@@ -411,11 +443,19 @@ class deezer extends eqLogic {
     return array('label' => $labels[$_what] ?? $_what, 'cover' => '');
   }
 
-  // La « Commande Texte » Alexa choisie dans l'équipement
+  // Commande Texte : celle de l'Echo visée ; pour un groupe, celle de la première Echo cochée
   private function alexaTextCmd() {
+    $t = $this->currentTarget();
+    if ($t !== null) {
+      if ($t['text'] !== null) return $t['text'];
+      foreach ($this->targetList() as $x) {
+        if ($x['text'] !== null) return $x['text'];
+      }
+      throw new Exception(__('Cochez au moins une Echo (avec Commande Texte) pour lancer la musique sur un groupe', __FILE__));
+    }
     $human = trim($this->getConfiguration('alexaCmd'));
     if ($human == '') {
-      throw new Exception(__("Choisissez la « Commande Texte » Alexa dans l'équipement", __FILE__));
+      throw new Exception(__("Cochez les Echo à utiliser dans l'équipement Deezer", __FILE__));
     }
     $cmd = cmd::byId(str_replace('#', '', cmd::humanReadableToCmd($human)));
     if (!is_object($cmd)) {
@@ -424,8 +464,10 @@ class deezer extends eqLogic {
     return $cmd;
   }
 
-  // Nom de l'Echo pilotée (pour l'affichage dans les tuiles)
+  // Nom de l'Echo ou du groupe visé (affichage)
   public function echoName() {
+    $t = $this->currentTarget();
+    if ($t !== null) return $t['name'];
     $group = trim($this->getConfiguration('group'));
     if ($group != '') return $group;
     try {
@@ -440,9 +482,10 @@ class deezer extends eqLogic {
     $this->alexaTextCmd()->execCmd(array('message' => $_text, 'title' => ''));
   }
 
-  // Volume : commande « Réglage volume » choisie dans l'équipement (ex. celle d'un groupe),
-  // sinon celle de la même Echo que la commande texte
+  // Volume : réglage de l'Echo / du groupe visé
   private function volumeCmd() {
+    $t = $this->currentTarget();
+    if ($t !== null && is_object($t['volume'])) return $t['volume'];
     $human = trim($this->getConfiguration('volumeCmd'));
     if ($human != '') {
       $cmd = cmd::byId(str_replace('#', '', cmd::humanReadableToCmd($human)));
@@ -450,13 +493,13 @@ class deezer extends eqLogic {
     }
     $cmd = $this->alexaTextCmd()->getEqLogic()->getCmd('action', 'setSpeakerVolume');
     if (!is_object($cmd)) {
-      throw new Exception(__("Commande « Réglage Volume des HP » introuvable : choisissez-la dans l'équipement", __FILE__));
+      throw new Exception(__("Commande « Réglage Volume des HP » introuvable", __FILE__));
     }
     return $cmd;
   }
 
   public function volumeTarget($_delta) {
-    $last = cache::byKey('deezer::vol::' . $this->getId())->getValue('');
+    $last = cache::byKey('deezer::vol::' . $this->getId() . '::' . $this->alexaId)->getValue('');
     if ($last !== '') {
       $current = intval($last);
     } else {
@@ -464,7 +507,7 @@ class deezer extends eqLogic {
       $current = is_object($info) ? intval($info->execCmd()) : 30;
     }
     $target = max(0, min(100, $current + $_delta));
-    cache::set('deezer::vol::' . $this->getId(), $target, 20); // clics rapides : on part de la dernière consigne
+    cache::set('deezer::vol::' . $this->getId() . '::' . $this->alexaId, $target, 20); // clics rapides : on part de la dernière consigne
     return $target;
   }
 
@@ -473,12 +516,18 @@ class deezer extends eqLogic {
     $this->volumeCmd()->execCmd(array('slider' => intval($_value)));
   }
 
-  // Toutes les cibles (Echo ou groupes) pour le sélecteur du widget et des tuiles
+  // Toutes les cibles pour le sélecteur du widget et des tuiles (id = « équipement:echo »)
   public static function targets() {
     $list = array();
     foreach (self::byType('deezer', true) as $eq) {
-      $group = trim($eq->getConfiguration('group'));
-      $list[] = array('id' => $eq->getId(), 'name' => $eq->getName(), 'group' => $group != '' ? 1 : 0, 'echo' => $eq->echoName());
+      $t = $eq->targetList();
+      if (count($t) == 0) {
+        $list[] = array('id' => (string) $eq->getId(), 'name' => $eq->getName(), 'group' => trim($eq->getConfiguration('group')) != '' ? 1 : 0, 'echo' => $eq->echoName());
+        continue;
+      }
+      foreach ($t as $x) {
+        $list[] = array('id' => $eq->getId() . ':' . $x['id'], 'name' => $x['name'], 'group' => $x['group'] ? 1 : 0, 'echo' => $x['name']);
+      }
     }
     return $list;
   }

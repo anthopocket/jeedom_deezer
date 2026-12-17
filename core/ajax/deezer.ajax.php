@@ -45,10 +45,12 @@ try {
   }
 
   // Actions sur une Echo
-  $eqLogic = deezer::byId(init('eqLogic_id'));
+  $target = explode(':', (string) init('eqLogic_id'));
+  $eqLogic = deezer::byId($target[0]);
   if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'deezer') {
     throw new Exception(__('Équipement introuvable', __FILE__));
   }
+  $eqLogic->useTarget($target[1] ?? null);
   if ($action == 'echo') {
     ajax::success(array('name' => $eqLogic->echoName()));
   }

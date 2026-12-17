@@ -102,40 +102,31 @@ $eqLogics = eqLogic::byType($plugin->getId());
                 <label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="isVisible" checked>{{Visible}}</label>
               </div>
             </div>
-            <div class="form-group">
-              <label class="col-sm-3 control-label">{{Commande Texte Alexa}}
-                <sup><i class="fas fa-question-circle tooltips" title="{{La commande « Commande Texte » de l'Echo dans le plugin Alexa}}"></i></sup>
-              </label>
-              <div class="col-sm-5">
-                <div class="input-group">
-                  <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="alexaCmd" placeholder="#[Pièce][Echo][Commande Texte]#">
-                  <span class="input-group-btn">
-                    <a class="btn btn-default" id="bt_dzSelectCmd" title="{{Choisir}}"><i class="fas fa-list-alt"></i></a>
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div class="form-group">
-              <label class="col-sm-3 control-label">{{Groupe multipièce Alexa}}
-                <sup><i class="fas fa-question-circle tooltips" title="{{Optionnel. Nom exact d'un groupe audio multipièce créé dans l'appli Alexa (ex. Partout) : la musique est alors lancée sur tout le groupe, synchronisée. Vide = cette Echo seule.}}"></i></sup>
-              </label>
-              <div class="col-sm-3">
-                <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="group" placeholder="{{ex. Partout}}">
-              </div>
-            </div>
-            <div class="form-group">
-              <label class="col-sm-3 control-label">{{Commande de volume}}
-                <sup><i class="fas fa-question-circle tooltips" title="{{Optionnel. Vide = « Réglage Volume des HP » de l'Echo de la commande texte. Pour un groupe, choisissez le réglage de volume du groupe.}}"></i></sup>
-              </label>
-              <div class="col-sm-5">
-                <div class="input-group">
-                  <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="volumeCmd" placeholder="{{Auto}}">
-                  <span class="input-group-btn">
-                    <a class="btn btn-default" id="bt_dzSelectVol" title="{{Choisir}}"><i class="fas fa-list-alt"></i></a>
-                  </span>
-                </div>
-              </div>
-            </div>
+            <legend><i class="fas fa-volume-up"></i> {{Où jouer : Echo et groupes proposés}}</legend>
+            <div class="alert alert-info">{{Cochez les Echo et les groupes du plugin Alexa à proposer dans le sélecteur du widget et des tuiles. Le premier coché est utilisé par défaut (et par les scénarios). Un groupe multipièce (ex. Partout) n'a pas de Commande Texte : la musique est demandée à la première Echo cochée, « sur » le groupe.}}</div>
+            <?php
+            $alexas = array();
+            if (class_exists('alexaapiv2')) {
+              foreach (eqLogic::byType('alexaapiv2', true) as $a) {
+                if (!is_object($a->getCmd('action', 'setSpeakerVolume'))) continue;
+                $alexas[] = $a;
+              }
+            }
+            if (count($alexas) == 0) {
+              echo '<div class="alert alert-warning">{{Aucune Echo trouvée dans le plugin Alexa (alexaapiv2).}}</div>';
+            }
+            foreach ($alexas as $a) {
+              $hasText = is_object($a->getCmd('action', 'sendTextCommand'));
+              echo '<div class="form-group">';
+              echo '<label class="col-sm-3 control-label">' . $a->getHumanName(true, true) . '</label>';
+              echo '<div class="col-sm-2"><label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="target_' . $a->getId() . '">' . ($hasText ? '{{Echo}}' : '{{Groupe}}') . '</label></div>';
+              if (!$hasText) {
+                $ph = trim(preg_replace('/^alexa\s+/i', '', $a->getName()));
+                echo '<div class="col-sm-3"><input type="text" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="groupname_' . $a->getId() . '" placeholder="' . htmlspecialchars($ph) . '" title="{{Nom exact du groupe dans l\'appli Alexa}}"></div>';
+              }
+              echo '</div>';
+            }
+            ?>
           </fieldset>
         </form>
       </div>

@@ -423,7 +423,8 @@
         app.querySelectorAll('.dz-echoname').forEach(function (n) { n.textContent = t.echo || t.name })
       }
       call({ action: 'targets' }, function (list) {
-        var cur = list.filter(function (x) { return String(x.id) == target })[0] || list.filter(function (x) { return String(x.id) == id })[0]
+        var mine = function (x) { return String(x.id) == id || String(x.id).indexOf(id + ':') === 0 }
+        var cur = list.filter(function (x) { return String(x.id) == target })[0] || list.filter(mine)[0] || list[0]
         if (cur) setTarget(cur)
         menu.innerHTML = ''
         list.forEach(function (t) {
