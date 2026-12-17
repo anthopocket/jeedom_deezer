@@ -191,7 +191,8 @@
         call({ action: 'play', type: it.type, id: it.id }, function (r) { setNow(r.label, r.cover) })
       }
       function control(what) {
-        call({ action: 'control', what: what }, function () {
+        call({ action: 'control', what: what }, function (r) {
+          if (r && r.volume !== undefined) { toast('Volume ' + r.volume + ' %'); return }
           var labels = { pause: 'Pause', resume: 'Lecture', next: 'Suivant', previous: 'Précédent', vol_up: 'Volume +', vol_down: 'Volume -', shuffle: 'Aléatoire', repeat: 'Répéter' }
           toast(labels[what] || what)
         })

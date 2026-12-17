@@ -23,10 +23,16 @@ class deezer extends eqLogic {
       'tpl_episode'    => array('label' => __('Épisode de podcast', __FILE__), 'text' => "joue l'épisode {titre} du podcast {artiste} sur Deezer"),
       'tpl_flow'       => array('label' => __('Flow', __FILE__), 'text' => 'joue mon Flow sur Deezer'),
       'tpl_favorites'  => array('label' => __('Coups de cœur', __FILE__), 'text' => 'joue mes coups de cœur sur Deezer'),
+      'tpl_pause'      => array('label' => __('Pause', __FILE__), 'text' => 'pause'),
+      'tpl_resume'     => array('label' => __('Reprendre', __FILE__), 'text' => 'reprends la musique'),
+      'tpl_next'       => array('label' => __('Suivant', __FILE__), 'text' => 'chanson suivante'),
+      'tpl_previous'   => array('label' => __('Précédent', __FILE__), 'text' => 'chanson précédente'),
+      'tpl_shuffle'    => array('label' => __('Aléatoire', __FILE__), 'text' => 'active la lecture aléatoire'),
+      'tpl_repeat'     => array('label' => __('Répéter', __FILE__), 'text' => 'active la répétition'),
     );
   }
 
-  private static function phrase($_key, $_title = '', $_artist = '') {
+  public static function phrase($_key, $_title = '', $_artist = '') {
     $defaults = self::phraseDefaults();
     $text = trim(config::byKey($_key, 'deezer', ''));
     if ($text == '') $text = $defaults[$_key]['text'];
@@ -398,7 +404,8 @@ class deezer extends eqLogic {
     return array('label' => $labels[$_what] ?? $_what, 'cover' => '');
   }
 
-  public function sendToAlexa($_text) {
+  // La « Commande Texte » Alexa choisie dans l'équipement
+  private function alexaTextCmd() {
     $human = trim($this->getConfiguration('alexaCmd'));
     if ($human == '') {
       throw new Exception(__("Choisissez la « Commande Texte » Alexa dans l'équipement", __FILE__));
@@ -407,8 +414,33 @@ class deezer extends eqLogic {
     if (!is_object($cmd)) {
       throw new Exception(__('Commande Alexa introuvable', __FILE__) . ' : ' . $human);
     }
+    return $cmd;
+  }
+
+  public function sendToAlexa($_text) {
     log::add('deezer', 'info', $this->getHumanName() . ' -> « ' . $_text . ' »');
-    $cmd->execCmd(array('message' => $_text, 'title' => ''));
+    $this->alexaTextCmd()->execCmd(array('message' => $_text, 'title' => ''));
+  }
+
+  // Volume : réglage direct du volume de la même Echo dans le plugin Alexa (pas de phrase)
+  public function volumeTarget($_delta) {
+    $echo = $this->alexaTextCmd()->getEqLogic();
+    $info = $echo->getCmd('info', 'speakerVolume');
+    $last = cache::byKey('deezer::vol::' . $this->getId())->getValue('');
+    $current = ($last !== '') ? intval($last) : (is_object($info) ? intval($info->execCmd()) : 30);
+    $target = max(0, min(100, $current + $_delta));
+    cache::set('deezer::vol::' . $this->getId(), $target, 20); // clics rapides : on part de la dernière consigne
+    return $target;
+  }
+
+  public function setVolume($_value) {
+    $echo = $this->alexaTextCmd()->getEqLogic();
+    $set = $echo->getCmd('action', 'setSpeakerVolume');
+    if (!is_object($set)) {
+      throw new Exception(__("Commande « Réglage Volume des HP » introuvable sur l'Echo", __FILE__));
+    }
+    log::add('deezer', 'info', $this->getHumanName() . ' -> volume ' . $_value);
+    $set->execCmd(array('slider' => intval($_value)));
   }
 
   /* ================= Équipement / commandes ================= */
@@ -419,14 +451,15 @@ class deezer extends eqLogic {
       'nowplaying' => array('En cours', 'info', 'string', 1, ''),
       'cover'      => array('Pochette', 'info', 'string', 0, ''),
       'play'       => array('Jouer', 'action', 'message', 0, ''),
-      'pause'      => array('Pause', 'action', 'other', 0, 'pause'),
-      'resume'     => array('Reprendre', 'action', 'other', 0, 'reprends'),
-      'next'       => array('Suivant', 'action', 'other', 0, 'suivant'),
-      'previous'   => array('Précédent', 'action', 'other', 0, 'précédent'),
-      'vol_up'     => array('Volume +', 'action', 'other', 0, 'monte le volume'),
-      'vol_down'   => array('Volume -', 'action', 'other', 0, 'baisse le volume'),
-      'shuffle'    => array('Aléatoire', 'action', 'other', 0, 'lecture aléatoire'),
-      'repeat'     => array('Répéter', 'action', 'other', 0, 'répète'),
+      'pause'      => array('Pause', 'action', 'other', 0, 'tpl_pause'),
+      'resume'     => array('Reprendre', 'action', 'other', 0, 'tpl_resume'),
+      'next'       => array('Suivant', 'action', 'other', 0, 'tpl_next'),
+      'previous'   => array('Précédent', 'action', 'other', 0, 'tpl_previous'),
+      'vol_up'     => array('Volume +', 'action', 'other', 0, ''),
+      'vol_down'   => array('Volume -', 'action', 'other', 0, ''),
+      'volume'     => array('Volume', 'action', 'slider', 0, ''),
+      'shuffle'    => array('Aléatoire', 'action', 'other', 0, 'tpl_shuffle'),
+      'repeat'     => array('Répéter', 'action', 'other', 0, 'tpl_repeat'),
       'flow'       => array('Flow', 'action', 'other', 0, ''),
       'favorites'  => array('Coups de cœur', 'action', 'other', 0, ''),
     );
@@ -434,7 +467,8 @@ class deezer extends eqLogic {
 
   public static function controlPhrase($_logicalId) {
     $defs = self::cmdDefs();
-    return $defs[$_logicalId][4] ?? '';
+    $key = $defs[$_logicalId][4] ?? '';
+    return ($key != '') ? self::phrase($key) : '';
   }
 
   public function preInsert() {
@@ -455,6 +489,10 @@ class deezer extends eqLogic {
         $cmd->setSubType($def[2]);
         $cmd->setIsVisible($def[3]);
         $cmd->setOrder($order);
+        if ($logicalId == 'volume') {
+          $cmd->setConfiguration('minValue', 0);
+          $cmd->setConfiguration('maxValue', 100);
+        }
         if ($logicalId == 'play') {
           $cmd->setDisplay('title_disable', 1);
           $cmd->setDisplay('message_placeholder', 'playlist:Chill / album:… / artiste:… / mix:… / podcast:… / titre…');
@@ -492,6 +530,15 @@ class deezerCmd extends cmd {
       case 'flow':
       case 'favorites':
         $eqLogic->quick($this->getLogicalId());
+        return;
+      case 'vol_up':
+        $eqLogic->setVolume($eqLogic->volumeTarget(10));
+        return;
+      case 'vol_down':
+        $eqLogic->setVolume($eqLogic->volumeTarget(-10));
+        return;
+      case 'volume':
+        $eqLogic->setVolume($_options['slider'] ?? 30);
         return;
       default:
         $phrase = deezer::controlPhrase($this->getLogicalId());
