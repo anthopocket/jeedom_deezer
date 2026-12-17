@@ -40,6 +40,9 @@ try {
   if ($action == 'view') {
     ajax::success(deezer::view(init('view'), init('id'), init('q')));
   }
+  if ($action == 'targets') {
+    ajax::success(deezer::targets());
+  }
 
   // Actions sur une Echo
   $eqLogic = deezer::byId(init('eqLogic_id'));

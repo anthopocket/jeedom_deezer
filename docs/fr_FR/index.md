@@ -16,6 +16,15 @@ C'est l'Echo qui lit Deezer elle-même : rien n'est exposé sur Internet, pas de
 ## Équipement (une par Echo)
 Ajouter une Echo, puis choisir sa « Commande Texte » Alexa (bouton liste).
 
+## Jouer sur plusieurs Echo à la fois
+Deezer n'accepte qu'un seul flux à la fois par compte : lancer sur deux Echo séparément coupe la première.
+Pour jouer partout, synchronisé :
+1. Dans l'appli Alexa : Appareils › + › Combiner des haut-parleurs › **Musique multipièce**, choisir les Echo et nommer le groupe (ex. « Partout »).
+2. Dans le plugin : ajouter un équipement (ex. « Deezer Partout »), choisir la Commande Texte d'une des Echo du groupe, et écrire le nom du groupe dans **Groupe multipièce Alexa**.
+3. Optionnel : **Commande de volume** = le réglage de volume du groupe dans le plugin Alexa.
+
+Dans le widget et la tuile Tuiles, le nom de l'Echo en haut est un **sélecteur** : Echo RDC, Echo Spot, Partout… Le choix est mémorisé sur chaque écran.
+
 ## Widget (style appli de streaming)
 Barre du bas : **Accueil**, **Explorer**, **Rechercher**, **Ma musique**, avec un mini-lecteur au-dessus.
 - **Accueil** : Flow, Coups de cœur, mes playlists, nouveautés, top titres, top albums, playlists du moment, top artistes, top mixes, top podcasts.
@@ -31,7 +40,7 @@ Un clic sur un titre ou un épisode le lance ; un clic sur une pochette ouvre sa
 | Commande | Rôle |
 |---|---|
 | Jouer | `playlist:Chill`, `album:Discovery`, `artiste:Daft Punk`, `mix:Rap français`, `podcast:…`, `titre:One More Time` (sans préfixe = titre), `flow`, `coups de coeur` |
-| Pause, Reprendre, Suivant, Précédent, Volume +, Volume -, Aléatoire, Répéter | Contrôle de l'Echo |
+| Pause, Reprendre, Suivant, Précédent, Volume +, Volume -, Volume, Aléatoire / Aléatoire off, Répéter / Répéter off | Contrôle de l'Echo |
 | Flow, Coups de cœur | Lancement direct |
 | En cours, Pochette | Dernière lecture lancée depuis Jeedom |
 

@@ -115,6 +115,27 @@ $eqLogics = eqLogic::byType($plugin->getId());
                 </div>
               </div>
             </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label">{{Groupe multipièce Alexa}}
+                <sup><i class="fas fa-question-circle tooltips" title="{{Optionnel. Nom exact d'un groupe audio multipièce créé dans l'appli Alexa (ex. Partout) : la musique est alors lancée sur tout le groupe, synchronisée. Vide = cette Echo seule.}}"></i></sup>
+              </label>
+              <div class="col-sm-3">
+                <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="group" placeholder="{{ex. Partout}}">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="col-sm-3 control-label">{{Commande de volume}}
+                <sup><i class="fas fa-question-circle tooltips" title="{{Optionnel. Vide = « Réglage Volume des HP » de l'Echo de la commande texte. Pour un groupe, choisissez le réglage de volume du groupe.}}"></i></sup>
+              </label>
+              <div class="col-sm-5">
+                <div class="input-group">
+                  <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="volumeCmd" placeholder="{{Auto}}">
+                  <span class="input-group-btn">
+                    <a class="btn btn-default" id="bt_dzSelectVol" title="{{Choisir}}"><i class="fas fa-list-alt"></i></a>
+                  </span>
+                </div>
+              </div>
+            </div>
           </fieldset>
         </form>
       </div>

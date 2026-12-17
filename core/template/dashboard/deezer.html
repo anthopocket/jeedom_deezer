@@ -3,7 +3,7 @@
     <div class="dz-top">
       <a class="dz-back" style="visibility:hidden;"><i class="fas fa-chevron-left"></i></a>
       <span class="dz-title">Accueil</span>
-      <a class="dz-echo" href="#eqLink#" title="Configurer"><i class="fas fa-volume-up"></i> #name_display#</a>
+      <a class="dz-echo" title="Choisir où jouer"><i class="fas fa-volume-up"></i> <span class="dz-echoname">#name_display#</span> <i class="fas fa-caret-down"></i></a>
     </div>
     <div class="dz-view"></div>
     <div class="dz-mini">
@@ -15,7 +15,7 @@
       </div>
       <div class="dz-bar">
         <img class="dz-mcover" src="#cover#" alt="">
-        <div class="dz-mtxt"><div class="dz-mtitle">#nowplaying#</div><div class="dz-msub">#name_display#</div></div>
+        <div class="dz-mtxt"><div class="dz-mtitle">#nowplaying#</div><div class="dz-msub dz-echoname">#name_display#</div></div>
         <a data-c="previous" title="Précédent"><i class="fas fa-step-backward"></i></a>
         <a class="dz-toggle" title="Lecture / pause"><i class="fas fa-play"></i></a>
         <a data-c="next" title="Suivant"><i class="fas fa-step-forward"></i></a>
@@ -28,6 +28,7 @@
       <a data-v="search"><i class="fas fa-search"></i><span>Rechercher</span></a>
       <a data-v="library"><i class="fas fa-heart"></i><span>Ma musique</span></a>
     </div>
+    <div class="dz-menu"></div>
     <div class="dz-toast"></div>
   </div>
 
@@ -109,6 +110,14 @@
     .dz-widget .dz-nav a { flex:1; text-align:center; padding:6px 0 5px; opacity:.55; font-size:10px; }
     .dz-widget .dz-nav a i { display:block; font-size:17px; margin-bottom:2px; }
     .dz-widget .dz-nav a.dz-on { opacity:1; color:var(--dz-acc) !important; }
+    .dz-widget .dz-echo { cursor:pointer; padding:3px 8px; border-radius:12px; background:rgba(255,255,255,.08); opacity:.85 !important; }
+    .dz-widget .dz-menu { display:none; position:absolute; top:38px; right:8px; z-index:10; min-width:170px; background:#24242e; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.6); padding:6px; }
+    .dz-widget .dz-menu.dz-open { display:block; }
+    .dz-widget .dz-menu a { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:6px; font-size:13px; }
+    .dz-widget .dz-menu a:hover { background:rgba(255,255,255,.08); }
+    .dz-widget .dz-menu a.dz-on { color:var(--dz-acc) !important; font-weight:700; }
+    .dz-widget .dz-menu small { opacity:.5; margin-left:auto; font-size:10px; }
+    .dz-widget .dz-extra a.dz-act { color:var(--dz-acc) !important; }
     .dz-widget .dz-toast { position:absolute; left:50%; bottom:110px; transform:translateX(-50%); background:rgba(255,255,255,.92); color:#111; padding:6px 14px; border-radius:16px; font-size:12px; font-weight:700; opacity:0; transition:opacity .3s; pointer-events:none; white-space:nowrap; max-width:90%; overflow:hidden; text-overflow:ellipsis; }
     .dz-widget .dz-toast.dz-show { opacity:1; }
   </style>
@@ -128,6 +137,9 @@
       var openable = { album: 1, playlist: 1, artist: 1, radio: 1, podcast: 1, genre: 1 }
       var playable = { track: 1, album: 1, playlist: 1, artist: 1, radio: 1, podcast: 1, episode: 1, quick: 1 }
       var tabTitles = { home: 'Accueil', explore: 'Explorer', search: 'Rechercher', library: 'Ma musique' }
+      var target = id
+      try { target = localStorage.getItem('dz_target_' + id) || id } catch (e) { }
+      var modes = { shuffle: false, repeat: false }
       var searchFilter = ''
       var searchTimer = null
 
@@ -154,7 +166,7 @@
         t._h = setTimeout(function () { t.classList.remove('dz-show') }, 2200)
       }
       function call(data, ok, fail) {
-        data.eqLogic_id = id
+        data.eqLogic_id = target
         domUtils.ajax({
           type: 'POST',
           url: 'plugins/deezer/core/ajax/deezer.ajax.php',
@@ -389,8 +401,53 @@
         a.addEventListener('click', function () { tab(a.dataset.v) })
       })
       app.querySelectorAll('[data-c]').forEach(function (a) {
-        a.addEventListener('click', function () { control(a.dataset.c) })
+        a.addEventListener('click', function () {
+          var c = a.dataset.c
+          if (c == 'shuffle' || c == 'repeat') {
+            modes[c] = !modes[c]
+            a.classList.toggle('dz-act', modes[c])
+            call({ action: 'control', what: modes[c] ? c : c + '_off' }, function () {
+              toast((c == 'shuffle' ? 'Aléatoire ' : 'Répéter ') + (modes[c] ? 'activé' : 'désactivé'))
+            })
+            return
+          }
+          control(c)
+        })
       })
+
+      /* ---------- où jouer : Echo ou groupe ---------- */
+      var menu = app.querySelector('.dz-menu')
+      function setTarget(t) {
+        target = String(t.id)
+        try { localStorage.setItem('dz_target_' + id, target) } catch (e) { }
+        app.querySelectorAll('.dz-echoname').forEach(function (n) { n.textContent = t.echo || t.name })
+      }
+      call({ action: 'targets' }, function (list) {
+        var cur = list.filter(function (x) { return String(x.id) == target })[0] || list.filter(function (x) { return String(x.id) == id })[0]
+        if (cur) setTarget(cur)
+        menu.innerHTML = ''
+        list.forEach(function (t) {
+          var a = el('a', String(t.id) == target ? 'dz-on' : '')
+          a.appendChild(icon(t.group ? 'fas fa-layer-group' : 'fas fa-volume-up'))
+          a.appendChild(el('span', '', t.echo || t.name))
+          if (t.group) a.appendChild(el('small', '', 'groupe'))
+          a.addEventListener('click', function (e) {
+            e.stopPropagation()
+            setTarget(t)
+            menu.querySelectorAll('a').forEach(function (x) { x.classList.remove('dz-on') })
+            a.classList.add('dz-on')
+            menu.classList.remove('dz-open')
+            toast('Lecture sur ' + (t.echo || t.name))
+          })
+          menu.appendChild(a)
+        })
+      })
+      app.querySelector('.dz-echo').addEventListener('click', function (e) {
+        e.stopPropagation()
+        if (menu.children.length > 1) menu.classList.toggle('dz-open')
+        else toast('Ajoutez d\'autres équipements Deezer (Echo ou groupe) pour choisir')
+      })
+      app.addEventListener('click', function () { menu.classList.remove('dz-open') })
       app.querySelector('.dz-toggle').addEventListener('click', function () {
         control(playing ? 'pause' : 'resume')
         setPlaying(!playing)

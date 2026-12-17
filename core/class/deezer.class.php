@@ -28,7 +28,10 @@ class deezer extends eqLogic {
       'tpl_next'       => array('label' => __('Suivant', __FILE__), 'text' => 'chanson suivante'),
       'tpl_previous'   => array('label' => __('Précédent', __FILE__), 'text' => 'chanson précédente'),
       'tpl_shuffle'    => array('label' => __('Aléatoire', __FILE__), 'text' => 'active la lecture aléatoire'),
+      'tpl_shuffle_off' => array('label' => __('Aléatoire : désactiver', __FILE__), 'text' => 'désactive la lecture aléatoire'),
       'tpl_repeat'     => array('label' => __('Répéter', __FILE__), 'text' => 'active la répétition'),
+      'tpl_repeat_off' => array('label' => __('Répéter : désactiver', __FILE__), 'text' => 'désactive la répétition'),
+      'tpl_group'      => array('label' => __('Ajout pour un groupe multipièce', __FILE__), 'text' => 'sur {groupe}'),
     );
   }
 
@@ -352,10 +355,17 @@ class deezer extends eqLogic {
     return array('label' => $label, 'cover' => $it['cover'] ?? '', 'phrase' => $phrase);
   }
 
+  // Groupe multipièce Alexa visé par cet équipement (vide = l'Echo seule)
+  public function withTarget($_phrase) {
+    $group = trim($this->getConfiguration('group'));
+    if ($group == '') return $_phrase;
+    return $_phrase . ' ' . str_replace('{groupe}', $group, self::phrase('tpl_group'));
+  }
+
   // Envoie la phrase à Alexa et met à jour « En cours »
   public function launch($_prepared) {
     $start = microtime(true);
-    $this->sendToAlexa($_prepared['phrase']);
+    $this->sendToAlexa($this->withTarget($_prepared['phrase']));
     log::add('deezer', 'debug', 'Envoi à Alexa : ' . round((microtime(true) - $start) * 1000) . ' ms');
     $this->checkAndUpdateCmd('nowplaying', $_prepared['label']);
     $this->checkAndUpdateCmd('cover', $_prepared['cover']);
@@ -398,7 +408,7 @@ class deezer extends eqLogic {
 
   public function quick($_what) {
     $labels = array('flow' => 'Flow', 'favorites' => __('Coups de cœur', __FILE__));
-    $this->sendToAlexa(self::phrase($_what == 'flow' ? 'tpl_flow' : 'tpl_favorites'));
+    $this->sendToAlexa($this->withTarget(self::phrase($_what == 'flow' ? 'tpl_flow' : 'tpl_favorites')));
     $this->checkAndUpdateCmd('nowplaying', $labels[$_what] ?? $_what);
     $this->checkAndUpdateCmd('cover', '');
     return array('label' => $labels[$_what] ?? $_what, 'cover' => '');
@@ -419,6 +429,8 @@ class deezer extends eqLogic {
 
   // Nom de l'Echo pilotée (pour l'affichage dans les tuiles)
   public function echoName() {
+    $group = trim($this->getConfiguration('group'));
+    if ($group != '') return $group;
     try {
       return $this->alexaTextCmd()->getEqLogic()->getName();
     } catch (Exception $e) {
@@ -431,25 +443,47 @@ class deezer extends eqLogic {
     $this->alexaTextCmd()->execCmd(array('message' => $_text, 'title' => ''));
   }
 
-  // Volume : réglage direct du volume de la même Echo dans le plugin Alexa (pas de phrase)
+  // Volume : commande « Réglage volume » choisie dans l'équipement (ex. celle d'un groupe),
+  // sinon celle de la même Echo que la commande texte
+  private function volumeCmd() {
+    $human = trim($this->getConfiguration('volumeCmd'));
+    if ($human != '') {
+      $cmd = cmd::byId(str_replace('#', '', cmd::humanReadableToCmd($human)));
+      if (is_object($cmd)) return $cmd;
+    }
+    $cmd = $this->alexaTextCmd()->getEqLogic()->getCmd('action', 'setSpeakerVolume');
+    if (!is_object($cmd)) {
+      throw new Exception(__("Commande « Réglage Volume des HP » introuvable : choisissez-la dans l'équipement", __FILE__));
+    }
+    return $cmd;
+  }
+
   public function volumeTarget($_delta) {
-    $echo = $this->alexaTextCmd()->getEqLogic();
-    $info = $echo->getCmd('info', 'speakerVolume');
     $last = cache::byKey('deezer::vol::' . $this->getId())->getValue('');
-    $current = ($last !== '') ? intval($last) : (is_object($info) ? intval($info->execCmd()) : 30);
+    if ($last !== '') {
+      $current = intval($last);
+    } else {
+      $info = cmd::byId(str_replace('#', '', $this->volumeCmd()->getValue()));
+      $current = is_object($info) ? intval($info->execCmd()) : 30;
+    }
     $target = max(0, min(100, $current + $_delta));
     cache::set('deezer::vol::' . $this->getId(), $target, 20); // clics rapides : on part de la dernière consigne
     return $target;
   }
 
   public function setVolume($_value) {
-    $echo = $this->alexaTextCmd()->getEqLogic();
-    $set = $echo->getCmd('action', 'setSpeakerVolume');
-    if (!is_object($set)) {
-      throw new Exception(__("Commande « Réglage Volume des HP » introuvable sur l'Echo", __FILE__));
-    }
     log::add('deezer', 'info', $this->getHumanName() . ' -> volume ' . $_value);
-    $set->execCmd(array('slider' => intval($_value)));
+    $this->volumeCmd()->execCmd(array('slider' => intval($_value)));
+  }
+
+  // Toutes les cibles (Echo ou groupes) pour le sélecteur du widget et des tuiles
+  public static function targets() {
+    $list = array();
+    foreach (self::byType('deezer', true) as $eq) {
+      $group = trim($eq->getConfiguration('group'));
+      $list[] = array('id' => $eq->getId(), 'name' => $eq->getName(), 'group' => $group != '' ? 1 : 0, 'echo' => $eq->echoName());
+    }
+    return $list;
   }
 
   /* ================= Équipement / commandes ================= */
@@ -468,7 +502,9 @@ class deezer extends eqLogic {
       'vol_down'   => array('Volume -', 'action', 'other', 0, ''),
       'volume'     => array('Volume', 'action', 'slider', 0, ''),
       'shuffle'    => array('Aléatoire', 'action', 'other', 0, 'tpl_shuffle'),
+      'shuffle_off' => array('Aléatoire off', 'action', 'other', 0, 'tpl_shuffle_off'),
       'repeat'     => array('Répéter', 'action', 'other', 0, 'tpl_repeat'),
+      'repeat_off' => array('Répéter off', 'action', 'other', 0, 'tpl_repeat_off'),
       'flow'       => array('Flow', 'action', 'other', 0, ''),
       'favorites'  => array('Coups de cœur', 'action', 'other', 0, ''),
     );
