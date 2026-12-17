@@ -1,0 +1,17 @@
+{
+  "id": "deezer",
+  "name": "Deezer",
+  "description": {
+    "fr_FR": "Parcourez Deezer depuis Jeedom (playlists, recherche, top) et lancez la lecture sur vos Echo via le plugin Alexa, avec les noms exacts récupérés chez Deezer."
+  },
+  "licence": "AGPL",
+  "author": "anthopocket",
+  "require": "4.4",
+  "category": "multimedia",
+  "hasDependency": false,
+  "hasOwnDeamon": false,
+  "maxDependancyInstallTime": 0,
+  "changelog": "",
+  "documentation": "",
+  "language": ["fr_FR"]
+}

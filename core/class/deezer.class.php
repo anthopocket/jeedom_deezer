@@ -1,0 +1,510 @@
+<?php
+/* Plugin Deezer pour Jeedom
+ * - Parcourt tout ce que l'API publique de Deezer propose (sans compte développeur)
+ * - Lance la lecture sur une Echo en envoyant une phrase exacte à la
+ *   « Commande Texte » du plugin Alexa choisie dans l'équipement.
+ * Pas de démon, pas de dépendance, rien d'exposé sur Internet.
+ */
+require_once __DIR__ . '/../../../../core/php/core.inc.php';
+
+class deezer extends eqLogic {
+
+  /* ================= Phrases envoyées à Alexa ================= */
+
+  public static function phraseDefaults() {
+    return array(
+      'tpl_track'      => array('label' => __('Titre', __FILE__), 'text' => 'joue {titre} de {artiste} sur Deezer'),
+      'tpl_album'      => array('label' => __('Album', __FILE__), 'text' => "joue l'album {titre} de {artiste} sur Deezer"),
+      'tpl_artist'     => array('label' => __('Artiste', __FILE__), 'text' => 'joue {artiste} sur Deezer'),
+      'tpl_playlist'   => array('label' => __('Playlist', __FILE__), 'text' => 'joue la playlist {titre} sur Deezer'),
+      'tpl_myplaylist' => array('label' => __('Ma playlist', __FILE__), 'text' => 'joue ma playlist {titre} sur Deezer'),
+      'tpl_radio'      => array('label' => __('Mix / radio Deezer', __FILE__), 'text' => 'joue le mix {titre} sur Deezer'),
+      'tpl_podcast'    => array('label' => __('Podcast', __FILE__), 'text' => 'joue le podcast {titre} sur Deezer'),
+      'tpl_episode'    => array('label' => __('Épisode de podcast', __FILE__), 'text' => "joue l'épisode {titre} du podcast {artiste} sur Deezer"),
+      'tpl_flow'       => array('label' => __('Flow', __FILE__), 'text' => 'joue mon Flow sur Deezer'),
+      'tpl_favorites'  => array('label' => __('Coups de cœur', __FILE__), 'text' => 'joue mes coups de cœur sur Deezer'),
+    );
+  }
+
+  private static function phrase($_key, $_title = '', $_artist = '') {
+    $defaults = self::phraseDefaults();
+    $text = trim(config::byKey($_key, 'deezer', ''));
+    if ($text == '') $text = $defaults[$_key]['text'];
+    return trim(str_replace(array('{titre}', '{artiste}'), array($_title, $_artist), $text));
+  }
+
+  // Retire ce qu'Alexa comprend mal : "(Remastered 2011)", "[Live]", "- Radio Edit"...
+  private static function clean($_text) {
+    $text = preg_replace('/\s*[\(\[].*?[\)\]]/u', '', $_text);
+    $text = preg_replace('/\s+-\s+.*$/u', '', $text);
+    return trim($text) != '' ? trim($text) : trim($_text);
+  }
+
+  /* ================= API Deezer (publique) ================= */
+
+  public static function api($_path, $_params = array()) {
+    $url = 'https://api.deezer.com/' . ltrim($_path, '/');
+    if (count($_params) > 0) $url .= '?' . http_build_query($_params);
+    $cacheKey = 'deezer::' . md5($url);
+    $cached = cache::byKey($cacheKey)->getValue('');
+    if ($cached != '') return json_decode($cached, true);
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, array(
+      CURLOPT_RETURNTRANSFER => true,
+      CURLOPT_CONNECTTIMEOUT => 5,
+      CURLOPT_TIMEOUT => 10,
+      CURLOPT_HTTPHEADER => array('Accept-Language: fr'),
+    ));
+    $response = curl_exec($ch);
+    $error = curl_error($ch);
+    curl_close($ch);
+    if ($response === false) {
+      throw new Exception(__('Deezer injoignable', __FILE__) . ' : ' . $error);
+    }
+    $data = json_decode($response, true);
+    if (!is_array($data)) {
+      throw new Exception(__('Réponse Deezer illisible', __FILE__));
+    }
+    if (isset($data['error'])) {
+      throw new Exception('Deezer : ' . ($data['error']['message'] ?? json_encode($data['error'])));
+    }
+    cache::set($cacheKey, $response, 600); // 10 min
+    return $data;
+  }
+
+  private static function userId() {
+    return trim(config::byKey('userId', 'deezer'));
+  }
+
+  private static function duration($_s) {
+    if (!isset($_s)) return '';
+    return gmdate($_s >= 3600 ? 'G:i:s' : 'i:s', intval($_s));
+  }
+
+  // Met chaque objet Deezer au même format pour le widget
+  public static function item($_type, $_d) {
+    if (!is_array($_d) || !isset($_d['id'])) return null;
+    $it = array('type' => $_type, 'id' => $_d['id'], 'title' => '', 'sub' => '', 'img' => '', 'big' => '');
+    switch ($_type) {
+      case 'track':
+        $it['title'] = $_d['title'] ?? '';
+        $it['sub'] = $_d['artist']['name'] ?? '';
+        $it['img'] = $_d['album']['cover_small'] ?? '';
+        $it['big'] = $_d['album']['cover_medium'] ?? '';
+        $it['duration'] = self::duration($_d['duration'] ?? null);
+        $it['explicit'] = !empty($_d['explicit_lyrics']) ? 1 : 0;
+        break;
+      case 'album':
+        $it['title'] = $_d['title'] ?? '';
+        $it['sub'] = $_d['artist']['name'] ?? (isset($_d['release_date']) ? substr($_d['release_date'], 0, 4) : '');
+        $it['img'] = $_d['cover_small'] ?? '';
+        $it['big'] = $_d['cover_medium'] ?? '';
+        break;
+      case 'artist':
+        $it['title'] = $_d['name'] ?? '';
+        $it['sub'] = isset($_d['nb_fan']) ? number_format($_d['nb_fan'], 0, ',', ' ') . ' fans' : __('Artiste', __FILE__);
+        $it['img'] = $_d['picture_small'] ?? '';
+        $it['big'] = $_d['picture_medium'] ?? '';
+        break;
+      case 'playlist':
+        $owner = $_d['creator'] ?? ($_d['user'] ?? array());
+        $it['title'] = $_d['title'] ?? '';
+        $it['sub'] = isset($_d['nb_tracks']) ? $_d['nb_tracks'] . ' ' . __('titres', __FILE__) : ($owner['name'] ?? '');
+        $it['img'] = $_d['picture_small'] ?? '';
+        $it['big'] = $_d['picture_medium'] ?? '';
+        $it['mine'] = (self::userId() != '' && isset($owner['id']) && (string) $owner['id'] == self::userId()) ? 1 : 0;
+        break;
+      case 'radio':
+        $it['title'] = $_d['title'] ?? '';
+        $it['sub'] = __('Mix', __FILE__);
+        $it['img'] = $_d['picture_small'] ?? '';
+        $it['big'] = $_d['picture_medium'] ?? '';
+        break;
+      case 'podcast':
+        $it['title'] = $_d['title'] ?? '';
+        $it['sub'] = isset($_d['fans']) ? number_format($_d['fans'], 0, ',', ' ') . ' fans' : __('Podcast', __FILE__);
+        $it['img'] = $_d['picture_small'] ?? '';
+        $it['big'] = $_d['picture_medium'] ?? '';
+        break;
+      case 'episode':
+        $it['title'] = $_d['title'] ?? '';
+        $it['sub'] = trim(substr($_d['release_date'] ?? '', 0, 10) . ' · ' . self::duration($_d['duration'] ?? null), ' ·');
+        $it['img'] = $_d['picture_small'] ?? ($_d['podcast']['picture_small'] ?? '');
+        $it['big'] = $_d['picture_medium'] ?? ($_d['podcast']['picture_medium'] ?? '');
+        break;
+      case 'genre':
+        $it['title'] = $_d['name'] ?? '';
+        $it['img'] = $_d['picture_small'] ?? '';
+        $it['big'] = $_d['picture_medium'] ?? '';
+        break;
+      default:
+        return null;
+    }
+    return $it;
+  }
+
+  // Une rubrique du widget. En cas d'erreur (ex. donnée privée), la rubrique est simplement omise.
+  private static function section($_title, $_layout, $_path, $_type, $_params = array(), $_key = null, $_max = null) {
+    try {
+      $data = self::api($_path, $_params);
+      $raw = ($_key === null) ? ($data['data'] ?? array()) : ($data[$_key]['data'] ?? array());
+      $items = array();
+      foreach ($raw as $d) {
+        $it = self::item($_type, $d);
+        if ($it !== null) $items[] = $it;
+      }
+      if ($_max !== null) $items = array_slice($items, 0, $_max);
+      if (count($items) == 0) return null;
+      return array('title' => $_title, 'layout' => $_layout, 'items' => $items);
+    } catch (Exception $e) {
+      log::add('deezer', 'debug', $_path . ' : ' . $e->getMessage());
+      return null;
+    }
+  }
+
+  /* ================= Vues du widget ================= */
+
+  // layouts : list (lignes), row (carrousel), round (carrousel rond), grid (tuiles), quick (raccourcis)
+  public static function view($_view, $_id = '', $_q = '') {
+    $id = intval($_id);
+    $head = null;
+    $s = array();
+    switch ($_view) {
+
+      case 'home':
+        $s[] = array('title' => '', 'layout' => 'quick', 'items' => array(
+          array('type' => 'quick', 'id' => 'flow', 'title' => 'Flow', 'icon' => 'fas fa-water'),
+          array('type' => 'quick', 'id' => 'favorites', 'title' => __('Coups de cœur', __FILE__), 'icon' => 'fas fa-heart'),
+        ));
+        if (self::userId() != '') {
+          $s[] = self::section(__('Mes playlists', __FILE__), 'row', 'user/' . self::userId() . '/playlists', 'playlist', array('limit' => 20));
+        }
+        $s[] = self::section(__('Nouveautés', __FILE__), 'row', 'editorial/0/releases', 'album', array('limit' => 20));
+        $s[] = self::section(__('Top titres', __FILE__), 'list', 'chart/0/tracks', 'track', array('limit' => 10));
+        $s[] = self::section(__('Top albums', __FILE__), 'row', 'chart/0/albums', 'album', array('limit' => 20));
+        $s[] = self::section(__('Playlists du moment', __FILE__), 'row', 'chart/0/playlists', 'playlist', array('limit' => 20));
+        $s[] = self::section(__('Top artistes', __FILE__), 'round', 'chart/0/artists', 'artist', array('limit' => 20));
+        $s[] = self::section(__('Top mixes', __FILE__), 'row', 'radio/top', 'radio', array('limit' => 20));
+        $s[] = self::section(__('Top podcasts', __FILE__), 'row', 'chart/0/podcasts', 'podcast', array('limit' => 20));
+        break;
+
+      case 'explore':
+        $s[] = self::section(__('Genres', __FILE__), 'grid', 'genre', 'genre');
+        $s[] = self::section(__('Mixes', __FILE__), 'grid', 'radio', 'radio', array('limit' => 100));
+        break;
+
+      case 'genre':
+        $g = self::api('genre/' . $id);
+        $head = array('type' => 'genre', 'id' => $id, 'title' => $g['name'] ?? '', 'sub' => __('Genre', __FILE__),
+          'img' => $g['picture_big'] ?? ($g['picture_medium'] ?? ''));
+        $s[] = self::section(__('Nouveautés', __FILE__), 'row', 'editorial/' . $id . '/releases', 'album', array('limit' => 20));
+        $s[] = self::section(__('Top titres', __FILE__), 'list', 'editorial/' . $id . '/charts', 'track', array(), 'tracks', 10);
+        $s[] = self::section(__('Top albums', __FILE__), 'row', 'editorial/' . $id . '/charts', 'album', array(), 'albums');
+        $s[] = self::section(__('Playlists', __FILE__), 'row', 'editorial/' . $id . '/charts', 'playlist', array(), 'playlists');
+        $s[] = self::section(__('Artistes', __FILE__), 'round', 'genre/' . $id . '/artists', 'artist');
+        $s[] = self::section(__('Mixes', __FILE__), 'row', 'genre/' . $id . '/radios', 'radio');
+        $s[] = self::section(__('Podcasts', __FILE__), 'row', 'genre/' . $id . '/podcasts', 'podcast');
+        break;
+
+      case 'library':
+        if (self::userId() == '') {
+          throw new Exception(__("Renseignez votre ID utilisateur Deezer dans la configuration du plugin", __FILE__));
+        }
+        $u = 'user/' . self::userId();
+        $s[] = array('title' => '', 'layout' => 'quick', 'items' => array(
+          array('type' => 'quick', 'id' => 'flow', 'title' => 'Flow', 'icon' => 'fas fa-water'),
+          array('type' => 'quick', 'id' => 'favorites', 'title' => __('Coups de cœur', __FILE__), 'icon' => 'fas fa-heart'),
+        ));
+        $s[] = self::section(__('Mes playlists', __FILE__), 'list', $u . '/playlists', 'playlist', array('limit' => 100));
+        $s[] = self::section(__('Mes albums', __FILE__), 'row', $u . '/albums', 'album', array('limit' => 50));
+        $s[] = self::section(__('Mes artistes', __FILE__), 'round', $u . '/artists', 'artist', array('limit' => 50));
+        $s[] = self::section(__('Mes podcasts', __FILE__), 'row', $u . '/podcasts', 'podcast', array('limit' => 50));
+        $s[] = self::section(__('Mes titres coups de cœur', __FILE__), 'list', $u . '/tracks', 'track', array('limit' => 100));
+        $s[] = self::section(__('Mes titres les plus écoutés', __FILE__), 'list', $u . '/charts/tracks', 'track', array('limit' => 25));
+        break;
+
+      case 'search':
+        $q = trim($_q);
+        if ($q == '') break;
+        $types = array('track' => array(__('Titres', __FILE__), 'list'), 'artist' => array(__('Artistes', __FILE__), 'round'),
+          'album' => array(__('Albums', __FILE__), 'row'), 'playlist' => array(__('Playlists', __FILE__), 'row'),
+          'podcast' => array(__('Podcasts', __FILE__), 'row'), 'radio' => array(__('Mixes', __FILE__), 'row'));
+        $only = isset($types[$_id]) ? $_id : '';
+        foreach ($types as $type => $t) {
+          if ($only != '' && $only != $type) continue;
+          $limit = ($only != '') ? 50 : (($type == 'track') ? 6 : 15);
+          $s[] = self::section($t[0], ($only != '') ? 'list' : $t[1], 'search/' . $type, $type, array('q' => $q, 'limit' => $limit));
+        }
+        break;
+
+      case 'playlist':
+        $d = self::api('playlist/' . $id);
+        $head = array('type' => 'playlist', 'id' => $id, 'title' => $d['title'] ?? '',
+          'sub' => trim(($d['creator']['name'] ?? '') . ' · ' . ($d['nb_tracks'] ?? 0) . ' ' . __('titres', __FILE__)
+            . ' · ' . self::duration($d['duration'] ?? null), ' ·'),
+          'desc' => $d['description'] ?? '', 'img' => $d['picture_big'] ?? ($d['picture_medium'] ?? ''));
+        $s[] = self::section('', 'list', 'playlist/' . $id . '/tracks', 'track', array('limit' => 200));
+        break;
+
+      case 'album':
+        $d = self::api('album/' . $id);
+        $head = array('type' => 'album', 'id' => $id, 'title' => $d['title'] ?? '',
+          'sub' => trim(($d['artist']['name'] ?? '') . ' · ' . substr($d['release_date'] ?? '', 0, 4) . ' · '
+            . ($d['nb_tracks'] ?? '') . ' ' . __('titres', __FILE__), ' ·'),
+          'desc' => $d['label'] ?? '', 'img' => $d['cover_big'] ?? ($d['cover_medium'] ?? ''),
+          'artist' => isset($d['artist']['id']) ? array('id' => $d['artist']['id'], 'name' => $d['artist']['name'] ?? '') : null);
+        $items = array();
+        foreach ($d['tracks']['data'] ?? array() as $t) {
+          $t['album'] = array('cover_small' => $d['cover_small'] ?? '', 'cover_medium' => $d['cover_medium'] ?? '');
+          $it = self::item('track', $t);
+          if ($it !== null) $items[] = $it;
+        }
+        $s[] = array('title' => '', 'layout' => 'list', 'items' => $items, 'numbered' => 1);
+        break;
+
+      case 'artist':
+        $d = self::api('artist/' . $id);
+        $head = array('type' => 'artist', 'id' => $id, 'title' => $d['name'] ?? '',
+          'sub' => trim((isset($d['nb_fan']) ? number_format($d['nb_fan'], 0, ',', ' ') . ' fans' : '') . ' · '
+            . ($d['nb_album'] ?? '') . ' ' . __('albums', __FILE__), ' ·'),
+          'img' => $d['picture_big'] ?? ($d['picture_medium'] ?? ''), 'round' => 1);
+        $s[] = self::section(__('Titres populaires', __FILE__), 'list', 'artist/' . $id . '/top', 'track', array('limit' => 10));
+        $s[] = self::section(__('Discographie', __FILE__), 'row', 'artist/' . $id . '/albums', 'album', array('limit' => 50));
+        $s[] = self::section(__('Artistes similaires', __FILE__), 'round', 'artist/' . $id . '/related', 'artist', array('limit' => 20));
+        $s[] = self::section(__('Playlists avec cet artiste', __FILE__), 'row', 'artist/' . $id . '/playlists', 'playlist', array('limit' => 20));
+        $s[] = self::section(__('Le mix de cet artiste', __FILE__), 'list', 'artist/' . $id . '/radio', 'track', array('limit' => 25));
+        break;
+
+      case 'radio':
+        $d = self::api('radio/' . $id);
+        $head = array('type' => 'radio', 'id' => $id, 'title' => $d['title'] ?? '', 'sub' => __('Mix', __FILE__),
+          'desc' => $d['description'] ?? '', 'img' => $d['picture_big'] ?? ($d['picture_medium'] ?? ''));
+        $s[] = self::section(__('Aperçu des titres', __FILE__), 'list', 'radio/' . $id . '/tracks', 'track', array('limit' => 40));
+        break;
+
+      case 'podcast':
+        $d = self::api('podcast/' . $id);
+        $head = array('type' => 'podcast', 'id' => $id, 'title' => $d['title'] ?? '',
+          'sub' => isset($d['fans']) ? number_format($d['fans'], 0, ',', ' ') . ' fans' : __('Podcast', __FILE__),
+          'desc' => $d['description'] ?? '', 'img' => $d['picture_big'] ?? ($d['picture_medium'] ?? ''));
+        $s[] = self::section(__('Épisodes', __FILE__), 'list', 'podcast/' . $id . '/episodes', 'episode', array('limit' => 50));
+        break;
+
+      default:
+        throw new Exception(__('Vue inconnue', __FILE__) . ' : ' . $_view);
+    }
+    return array('head' => $head, 'sections' => array_values(array_filter($s)));
+  }
+
+  public static function myPlaylists() {
+    if (self::userId() == '') return array();
+    $sec = self::section('', 'list', 'user/' . self::userId() . '/playlists', 'playlist', array('limit' => 100));
+    return is_array($sec) ? $sec['items'] : array();
+  }
+
+  /* ================= Lecture ================= */
+
+  // Relit l'élément chez Deezer par son ID pour avoir le nom exact, puis l'envoie à Alexa
+  public function playItem($_type, $_id) {
+    $id = intval($_id);
+    $artist = '';
+    switch ($_type) {
+      case 'track':
+        $d = self::api('track/' . $id);
+        $title = $d['title'] ?? '';
+        $artist = $d['artist']['name'] ?? '';
+        $phrase = self::phrase('tpl_track', self::clean($title), $artist);
+        $cover = $d['album']['cover_medium'] ?? '';
+        break;
+      case 'album':
+        $d = self::api('album/' . $id);
+        $title = $d['title'] ?? '';
+        $artist = $d['artist']['name'] ?? '';
+        $phrase = self::phrase('tpl_album', self::clean($title), $artist);
+        $cover = $d['cover_medium'] ?? '';
+        break;
+      case 'artist':
+        $d = self::api('artist/' . $id);
+        $title = $d['name'] ?? '';
+        $phrase = self::phrase('tpl_artist', '', $title);
+        $cover = $d['picture_medium'] ?? '';
+        break;
+      case 'playlist':
+        $d = self::api('playlist/' . $id);
+        $title = $d['title'] ?? '';
+        $artist = $d['creator']['name'] ?? '';
+        $item = self::item('playlist', $d);
+        $phrase = self::phrase(!empty($item['mine']) ? 'tpl_myplaylist' : 'tpl_playlist', $title, $artist);
+        $cover = $d['picture_medium'] ?? '';
+        break;
+      case 'radio':
+        $d = self::api('radio/' . $id);
+        $title = $d['title'] ?? '';
+        $phrase = self::phrase('tpl_radio', $title);
+        $cover = $d['picture_medium'] ?? '';
+        break;
+      case 'podcast':
+        $d = self::api('podcast/' . $id);
+        $title = $d['title'] ?? '';
+        $phrase = self::phrase('tpl_podcast', $title);
+        $cover = $d['picture_medium'] ?? '';
+        break;
+      case 'episode':
+        $d = self::api('episode/' . $id);
+        $title = $d['title'] ?? '';
+        $artist = $d['podcast']['title'] ?? '';
+        $phrase = self::phrase('tpl_episode', $title, $artist);
+        $cover = $d['picture_medium'] ?? ($d['podcast']['picture_medium'] ?? '');
+        break;
+      default:
+        throw new Exception(__('Type non jouable', __FILE__) . ' : ' . $_type);
+    }
+    if ($title == '') {
+      throw new Exception(__('Élément introuvable chez Deezer', __FILE__));
+    }
+    $this->sendToAlexa($phrase);
+    $label = ($artist != '' && $artist != $title) ? $title . ' - ' . $artist : $title;
+    $this->checkAndUpdateCmd('nowplaying', $label);
+    $this->checkAndUpdateCmd('cover', $cover);
+    return array('label' => $label, 'cover' => $cover, 'phrase' => $phrase);
+  }
+
+  // Texte libre (scénarios) : on cherche chez Deezer et on prend le 1er résultat exact.
+  // Préfixes : playlist:, album:, artiste:, titre:, mix:, podcast: (sans préfixe = titre)
+  public function playText($_text) {
+    $text = trim($_text);
+    if ($text == '') throw new Exception(__('Rien à jouer', __FILE__));
+    $lower = mb_strtolower($text);
+    if ($lower == 'flow') return $this->quick('flow');
+    if ($lower == 'coups de coeur' || $lower == 'coups de cœur') return $this->quick('favorites');
+    $prefixes = array('playlist' => 'playlist', 'album' => 'album', 'artiste' => 'artist', 'artist' => 'artist',
+      'titre' => 'track', 'mix' => 'radio', 'radio' => 'radio', 'podcast' => 'podcast');
+    $type = 'track';
+    if (preg_match('/^(\w+)\s*:\s*(.+)$/u', $text, $m) && isset($prefixes[mb_strtolower($m[1])])) {
+      $type = $prefixes[mb_strtolower($m[1])];
+      $text = trim($m[2]);
+    }
+    if ($type == 'playlist') {
+      foreach (self::myPlaylists() as $p) {
+        if (mb_strtolower($p['title']) == mb_strtolower($text)) {
+          return $this->playItem('playlist', $p['id']);
+        }
+      }
+    }
+    $sec = self::section('', 'list', 'search/' . $type, $type, array('q' => $text, 'limit' => 1));
+    if (!is_array($sec)) {
+      throw new Exception(__('Aucun résultat Deezer pour', __FILE__) . ' : ' . $text);
+    }
+    return $this->playItem($type, $sec['items'][0]['id']);
+  }
+
+  public function quick($_what) {
+    $labels = array('flow' => 'Flow', 'favorites' => __('Coups de cœur', __FILE__));
+    $this->sendToAlexa(self::phrase($_what == 'flow' ? 'tpl_flow' : 'tpl_favorites'));
+    $this->checkAndUpdateCmd('nowplaying', $labels[$_what] ?? $_what);
+    $this->checkAndUpdateCmd('cover', '');
+    return array('label' => $labels[$_what] ?? $_what, 'cover' => '');
+  }
+
+  public function sendToAlexa($_text) {
+    $human = trim($this->getConfiguration('alexaCmd'));
+    if ($human == '') {
+      throw new Exception(__("Choisissez la « Commande Texte » Alexa dans l'équipement", __FILE__));
+    }
+    $cmd = cmd::byId(str_replace('#', '', cmd::humanReadableToCmd($human)));
+    if (!is_object($cmd)) {
+      throw new Exception(__('Commande Alexa introuvable', __FILE__) . ' : ' . $human);
+    }
+    log::add('deezer', 'info', $this->getHumanName() . ' -> « ' . $_text . ' »');
+    $cmd->execCmd(array('message' => $_text, 'title' => ''));
+  }
+
+  /* ================= Équipement / commandes ================= */
+
+  private static function cmdDefs() {
+    return array(
+      // logicalId => array(nom, type, sous-type, visible, phrase envoyée à Alexa)
+      'nowplaying' => array('En cours', 'info', 'string', 1, ''),
+      'cover'      => array('Pochette', 'info', 'string', 0, ''),
+      'play'       => array('Jouer', 'action', 'message', 0, ''),
+      'pause'      => array('Pause', 'action', 'other', 0, 'pause'),
+      'resume'     => array('Reprendre', 'action', 'other', 0, 'reprends'),
+      'next'       => array('Suivant', 'action', 'other', 0, 'suivant'),
+      'previous'   => array('Précédent', 'action', 'other', 0, 'précédent'),
+      'vol_up'     => array('Volume +', 'action', 'other', 0, 'monte le volume'),
+      'vol_down'   => array('Volume -', 'action', 'other', 0, 'baisse le volume'),
+      'shuffle'    => array('Aléatoire', 'action', 'other', 0, 'lecture aléatoire'),
+      'repeat'     => array('Répéter', 'action', 'other', 0, 'répète'),
+      'flow'       => array('Flow', 'action', 'other', 0, ''),
+      'favorites'  => array('Coups de cœur', 'action', 'other', 0, ''),
+    );
+  }
+
+  public static function controlPhrase($_logicalId) {
+    $defs = self::cmdDefs();
+    return $defs[$_logicalId][4] ?? '';
+  }
+
+  public function preInsert() {
+    $this->setDisplay('width', '370px');
+    $this->setDisplay('height', '595px');
+  }
+
+  public function postSave() {
+    $order = 0;
+    foreach (self::cmdDefs() as $logicalId => $def) {
+      $cmd = $this->getCmd(null, $logicalId);
+      if (!is_object($cmd)) {
+        $cmd = new deezerCmd();
+        $cmd->setLogicalId($logicalId);
+        $cmd->setEqLogic_id($this->getId());
+        $cmd->setName(__($def[0], __FILE__));
+        $cmd->setType($def[1]);
+        $cmd->setSubType($def[2]);
+        $cmd->setIsVisible($def[3]);
+        $cmd->setOrder($order);
+        if ($logicalId == 'play') {
+          $cmd->setDisplay('title_disable', 1);
+          $cmd->setDisplay('message_placeholder', 'playlist:Chill / album:… / artiste:… / mix:… / podcast:… / titre…');
+        }
+        $cmd->save();
+      }
+      $order++;
+    }
+  }
+
+  public function toHtml($_version = 'dashboard') {
+    $replace = $this->preToHtml($_version);
+    if (!is_array($replace)) {
+      return $replace;
+    }
+    $version = jeedom::versionAlias($_version);
+    $now = $this->getCmd(null, 'nowplaying');
+    $cover = $this->getCmd(null, 'cover');
+    $replace['#nowplaying#'] = is_object($now) ? htmlspecialchars($now->execCmd()) : '';
+    $replace['#cover#'] = is_object($cover) ? htmlspecialchars($cover->execCmd()) : '';
+    return $this->postToHtml($_version, template_replace($replace, getTemplate('core', $version, 'deezer', 'deezer')));
+  }
+}
+
+class deezerCmd extends cmd {
+
+  public function execute($_options = array()) {
+    if ($this->getType() != 'action') return;
+    /** @var deezer $eqLogic */
+    $eqLogic = $this->getEqLogic();
+    switch ($this->getLogicalId()) {
+      case 'play':
+        $eqLogic->playText($_options['message'] ?? '');
+        return;
+      case 'flow':
+      case 'favorites':
+        $eqLogic->quick($this->getLogicalId());
+        return;
+      default:
+        $phrase = deezer::controlPhrase($this->getLogicalId());
+        if ($phrase != '') $eqLogic->sendToAlexa($phrase);
+    }
+  }
+}

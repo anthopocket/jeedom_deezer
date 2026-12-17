@@ -1,0 +1,404 @@
+<div class="eqLogic eqLogic-widget allowResize dz-widget #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" style="width:#width#;height:#height#;#style#">
+  <div class="dz-app" id="dz#id#">
+    <div class="dz-top">
+      <a class="dz-back" style="visibility:hidden;"><i class="fas fa-chevron-left"></i></a>
+      <span class="dz-title">Accueil</span>
+      <a class="dz-echo" href="#eqLink#" title="Configurer"><i class="fas fa-volume-up"></i> #name_display#</a>
+    </div>
+    <div class="dz-view"></div>
+    <div class="dz-mini">
+      <div class="dz-extra">
+        <a data-c="shuffle" title="Aléatoire"><i class="fas fa-random"></i></a>
+        <a data-c="vol_down" title="Volume -"><i class="fas fa-volume-down"></i></a>
+        <a data-c="vol_up" title="Volume +"><i class="fas fa-volume-up"></i></a>
+        <a data-c="repeat" title="Répéter"><i class="fas fa-redo"></i></a>
+      </div>
+      <div class="dz-bar">
+        <img class="dz-mcover" src="#cover#" alt="">
+        <div class="dz-mtxt"><div class="dz-mtitle">#nowplaying#</div><div class="dz-msub">#name_display#</div></div>
+        <a data-c="previous" title="Précédent"><i class="fas fa-step-backward"></i></a>
+        <a class="dz-toggle" title="Lecture / pause"><i class="fas fa-play"></i></a>
+        <a data-c="next" title="Suivant"><i class="fas fa-step-forward"></i></a>
+        <a class="dz-more" title="Plus"><i class="fas fa-chevron-up"></i></a>
+      </div>
+    </div>
+    <div class="dz-nav">
+      <a data-v="home" class="dz-on"><i class="fas fa-home"></i><span>Accueil</span></a>
+      <a data-v="explore"><i class="fas fa-compass"></i><span>Explorer</span></a>
+      <a data-v="search"><i class="fas fa-search"></i><span>Rechercher</span></a>
+      <a data-v="library"><i class="fas fa-heart"></i><span>Ma musique</span></a>
+    </div>
+    <div class="dz-toast"></div>
+  </div>
+
+  <style>
+    .dz-widget { padding:0 !important; overflow:hidden; }
+    .dz-widget .dz-app { --dz-acc:#a238ff; --dz-acc2:#ff3d8b; position:relative; display:flex; flex-direction:column; height:100%; background:#121216; color:#fff; font-size:13px; text-align:left; border-radius:inherit; overflow:hidden; }
+    .dz-widget .dz-app a { color:inherit; cursor:pointer; text-decoration:none; }
+    .dz-widget .dz-top { display:flex; align-items:center; gap:8px; padding:8px 10px 4px; }
+    .dz-widget .dz-back { font-size:16px; width:20px; }
+    .dz-widget .dz-title { flex:1; font-size:18px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-echo { font-size:11px; opacity:.6; white-space:nowrap; max-width:40%; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-view { flex:1; overflow-y:auto; overflow-x:hidden; padding:0 10px 10px; scrollbar-width:thin; }
+    .dz-widget .dz-h { font-size:15px; font-weight:800; margin:14px 0 8px; }
+    .dz-widget .dz-msg { text-align:center; opacity:.6; padding:30px 10px; }
+    .dz-widget img.dz-i { background:#2a2a33; object-fit:cover; display:block; }
+    /* raccourcis */
+    .dz-widget .dz-quick { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
+    .dz-widget .dz-qt { height:56px; border-radius:8px; display:flex; align-items:center; gap:10px; padding:0 12px; font-weight:800; font-size:14px; background:linear-gradient(135deg,var(--dz-acc),var(--dz-acc2)); }
+    .dz-widget .dz-qt:nth-child(2) { background:linear-gradient(135deg,#ff3d8b,#ff8a3d); }
+    .dz-widget .dz-qt i { font-size:20px; }
+    /* carrousels */
+    .dz-widget .dz-row { display:flex; gap:10px; overflow-x:auto; padding-bottom:6px; scrollbar-width:none; }
+    .dz-widget .dz-row::-webkit-scrollbar { display:none; }
+    .dz-widget .dz-card { flex:0 0 118px; width:118px; position:relative; }
+    .dz-widget .dz-card img.dz-i { width:118px; height:118px; border-radius:6px; }
+    .dz-widget .dz-round .dz-card img.dz-i { border-radius:50%; }
+    .dz-widget .dz-round .dz-card { text-align:center; }
+    .dz-widget .dz-ct { font-weight:700; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-cs { font-size:11px; opacity:.6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-pbtn { position:absolute; width:34px; height:34px; border-radius:50%; background:var(--dz-acc); display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.5); font-size:13px; }
+    .dz-widget .dz-card .dz-pbtn { right:6px; top:78px; }
+    .dz-widget .dz-pbtn i { margin-left:2px; }
+    /* grille */
+    .dz-widget .dz-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .dz-widget .dz-tile { position:relative; height:70px; border-radius:8px; overflow:hidden; }
+    .dz-widget .dz-tile img.dz-i { width:100%; height:100%; filter:brightness(.55); }
+    .dz-widget .dz-tile span { position:absolute; left:8px; bottom:6px; right:8px; font-weight:800; font-size:13px; text-shadow:0 1px 4px #000; }
+    /* listes */
+    .dz-widget .dz-li { display:flex; align-items:center; gap:10px; padding:5px 4px; border-radius:6px; cursor:pointer; }
+    .dz-widget .dz-li:hover { background:rgba(255,255,255,.07); }
+    .dz-widget .dz-li img.dz-i { width:44px; height:44px; border-radius:4px; flex-shrink:0; }
+    .dz-widget .dz-li.dz-artist img.dz-i { border-radius:50%; }
+    .dz-widget .dz-li .dz-num { width:18px; text-align:center; opacity:.6; flex-shrink:0; }
+    .dz-widget .dz-lt { flex:1; min-width:0; }
+    .dz-widget .dz-lt div:first-child { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-lt div:last-child { font-size:11px; opacity:.6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-e { display:inline-block; font-size:9px; background:rgba(255,255,255,.3); border-radius:2px; padding:0 3px; margin-right:4px; vertical-align:1px; }
+    .dz-widget .dz-dur { font-size:11px; opacity:.5; flex-shrink:0; }
+    .dz-widget .dz-li .dz-pbtn { position:static; width:30px; height:30px; flex-shrink:0; font-size:11px; }
+    /* en-tête des pages */
+    .dz-widget .dz-head { text-align:center; padding:6px 0 4px; }
+    .dz-widget .dz-head img.dz-i { width:170px; height:170px; border-radius:8px; margin:0 auto 10px; box-shadow:0 8px 24px rgba(0,0,0,.6); }
+    .dz-widget .dz-head.dz-r img.dz-i { border-radius:50%; }
+    .dz-widget .dz-hs { opacity:.65; font-size:12px; margin-top:2px; }
+    .dz-widget .dz-hs a { text-decoration:underline !important; }
+    .dz-widget .dz-hd { opacity:.55; font-size:11px; margin-top:6px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+    .dz-widget .dz-bigplay { display:inline-flex; align-items:center; gap:8px; margin-top:12px; padding:9px 26px; border-radius:22px; background:var(--dz-acc); font-weight:800; font-size:14px; }
+    /* recherche */
+    .dz-widget .dz-sbox { position:sticky; top:0; background:#121216; padding:4px 0 6px; z-index:2; }
+    .dz-widget .dz-sbox input { width:100%; box-sizing:border-box; padding:9px 12px; border-radius:8px; border:none; background:#fff; color:#111; font-size:14px; }
+    .dz-widget .dz-chips { display:flex; gap:6px; overflow-x:auto; margin-top:8px; scrollbar-width:none; }
+    .dz-widget .dz-chips::-webkit-scrollbar { display:none; }
+    .dz-widget .dz-chips a { flex-shrink:0; padding:4px 12px; border-radius:14px; border:1px solid rgba(255,255,255,.3); font-size:12px; }
+    .dz-widget .dz-chips a.dz-on { background:#fff; color:#111 !important; border-color:#fff; }
+    /* mini lecteur */
+    .dz-widget .dz-mini { background:#1e1e26; border-top:1px solid rgba(255,255,255,.06); }
+    .dz-widget .dz-bar { display:flex; align-items:center; gap:8px; padding:6px 8px; }
+    .dz-widget .dz-bar > a { font-size:15px; padding:4px 5px; }
+    .dz-widget .dz-bar .dz-toggle { font-size:19px; }
+    .dz-widget .dz-mcover { width:40px; height:40px; border-radius:4px; object-fit:cover; background:#2a2a33; flex-shrink:0; }
+    .dz-widget .dz-mcover[src=""] { visibility:hidden; }
+    .dz-widget .dz-mtxt { flex:1; min-width:0; }
+    .dz-widget .dz-mtitle { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-msub { font-size:11px; opacity:.55; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-extra { display:none; justify-content:space-around; padding:6px 8px 0; font-size:15px; }
+    .dz-widget .dz-extra.dz-open { display:flex; }
+    /* navigation */
+    .dz-widget .dz-nav { display:flex; background:#0b0b0e; }
+    .dz-widget .dz-nav a { flex:1; text-align:center; padding:6px 0 5px; opacity:.55; font-size:10px; }
+    .dz-widget .dz-nav a i { display:block; font-size:17px; margin-bottom:2px; }
+    .dz-widget .dz-nav a.dz-on { opacity:1; color:var(--dz-acc) !important; }
+    .dz-widget .dz-toast { position:absolute; left:50%; bottom:110px; transform:translateX(-50%); background:rgba(255,255,255,.92); color:#111; padding:6px 14px; border-radius:16px; font-size:12px; font-weight:700; opacity:0; transition:opacity .3s; pointer-events:none; white-space:nowrap; max-width:90%; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-toast.dz-show { opacity:1; }
+  </style>
+
+  <script>
+    (function () {
+      var id = '#id#'
+      var app = document.getElementById('dz' + id)
+      if (!app || app.dataset.ready) return
+      app.dataset.ready = '1'
+      var view = app.querySelector('.dz-view')
+      var titleEl = app.querySelector('.dz-title')
+      var backBtn = app.querySelector('.dz-back')
+      var stack = []          // pages précédentes
+      var current = null      // page affichée {view, id, q, filter, title}
+      var playing = app.querySelector('.dz-mtitle').textContent.trim() != ''
+      var openable = { album: 1, playlist: 1, artist: 1, radio: 1, podcast: 1, genre: 1 }
+      var playable = { track: 1, album: 1, playlist: 1, artist: 1, radio: 1, podcast: 1, episode: 1, quick: 1 }
+      var tabTitles = { home: 'Accueil', explore: 'Explorer', search: 'Rechercher', library: 'Ma musique' }
+      var searchFilter = ''
+      var searchTimer = null
+
+      /* ---------- outils ---------- */
+      function el(tag, cls, text) {
+        var e = document.createElement(tag)
+        if (cls) e.className = cls
+        if (text !== undefined && text !== null) e.textContent = text
+        return e
+      }
+      function img(src, cls) {
+        var i = el('img', 'dz-i' + (cls ? ' ' + cls : ''))
+        i.loading = 'lazy'
+        i.alt = ''
+        if (src) i.src = src
+        return i
+      }
+      function icon(name) { return el('i', name) }
+      function toast(msg) {
+        var t = app.querySelector('.dz-toast')
+        t.textContent = msg
+        t.classList.add('dz-show')
+        clearTimeout(t._h)
+        t._h = setTimeout(function () { t.classList.remove('dz-show') }, 2200)
+      }
+      function call(data, ok, fail) {
+        data.eqLogic_id = id
+        domUtils.ajax({
+          type: 'POST',
+          url: 'plugins/deezer/core/ajax/deezer.ajax.php',
+          data: data,
+          dataType: 'json',
+          global: false,
+          error: function () { toast('Erreur de communication'); if (fail) fail() },
+          success: function (res) {
+            if (res.state != 'ok') { toast(res.result); if (fail) fail(res.result); return }
+            if (ok) ok(res.result)
+          }
+        })
+      }
+      function message(txt) {
+        view.innerHTML = ''
+        view.appendChild(el('div', 'dz-msg', txt))
+      }
+
+      /* ---------- lecture ---------- */
+      function setNow(label, cover) {
+        app.querySelector('.dz-mtitle').textContent = label || ''
+        app.querySelector('.dz-mcover').setAttribute('src', cover || '')
+        setPlaying(true)
+      }
+      function setPlaying(p) {
+        playing = p
+        app.querySelector('.dz-toggle i').className = p ? 'fas fa-pause' : 'fas fa-play'
+      }
+      function play(it) {
+        toast('▶ ' + it.title)
+        call({ action: 'play', type: it.type, id: it.id }, function (r) { setNow(r.label, r.cover) })
+      }
+      function control(what) {
+        call({ action: 'control', what: what }, function () {
+          var labels = { pause: 'Pause', resume: 'Lecture', next: 'Suivant', previous: 'Précédent', vol_up: 'Volume +', vol_down: 'Volume -', shuffle: 'Aléatoire', repeat: 'Répéter' }
+          toast(labels[what] || what)
+        })
+      }
+      function playButton(it) {
+        var b = el('a', 'dz-pbtn')
+        b.appendChild(icon('fas fa-play'))
+        b.title = 'Lire'
+        b.addEventListener('click', function (e) { e.stopPropagation(); play(it) })
+        return b
+      }
+      function activate(it) {
+        if (openable[it.type]) open({ view: it.type, id: it.id, title: it.title })
+        else if (playable[it.type]) play(it)
+      }
+
+      /* ---------- rendu des rubriques ---------- */
+      function renderItems(sec, box) {
+        var L = sec.layout
+        if (L == 'quick') {
+          var q = el('div', 'dz-quick')
+          sec.items.forEach(function (it) {
+            var t = el('a', 'dz-qt')
+            t.appendChild(icon(it.icon))
+            t.appendChild(el('span', '', it.title))
+            t.addEventListener('click', function () { play(it) })
+            q.appendChild(t)
+          })
+          box.appendChild(q)
+          return
+        }
+        if (L == 'row' || L == 'round') {
+          var row = el('div', 'dz-row' + (L == 'round' ? ' dz-round' : ''))
+          sec.items.forEach(function (it) {
+            var c = el('div', 'dz-card')
+            c.style.cursor = 'pointer'
+            c.appendChild(img(it.big || it.img))
+            if (playable[it.type] && L != 'round') c.appendChild(playButton(it))
+            c.appendChild(el('div', 'dz-ct', it.title))
+            c.appendChild(el('div', 'dz-cs', it.sub))
+            c.addEventListener('click', function () { activate(it) })
+            row.appendChild(c)
+          })
+          box.appendChild(row)
+          return
+        }
+        if (L == 'grid') {
+          var g = el('div', 'dz-grid')
+          sec.items.forEach(function (it) {
+            var t = el('a', 'dz-tile')
+            t.appendChild(img(it.big || it.img))
+            t.appendChild(el('span', '', it.title))
+            t.addEventListener('click', function () { activate(it) })
+            g.appendChild(t)
+          })
+          box.appendChild(g)
+          return
+        }
+        // list
+        sec.items.forEach(function (it, idx) {
+          var r = el('div', 'dz-li' + (it.type == 'artist' ? ' dz-artist' : ''))
+          if (sec.numbered) r.appendChild(el('span', 'dz-num', idx + 1))
+          else r.appendChild(img(it.img || it.big))
+          var t = el('div', 'dz-lt')
+          t.appendChild(el('div', '', it.title))
+          var s = el('div', '')
+          if (it.explicit) s.appendChild(el('span', 'dz-e', 'E'))
+          s.appendChild(document.createTextNode(it.sub || ''))
+          t.appendChild(s)
+          r.appendChild(t)
+          if (it.duration) r.appendChild(el('span', 'dz-dur', it.duration))
+          if (openable[it.type] && playable[it.type]) r.appendChild(playButton(it))
+          r.addEventListener('click', function () { activate(it) })
+          box.appendChild(r)
+        })
+      }
+
+      function renderHead(h, box) {
+        var d = el('div', 'dz-head' + (h.round ? ' dz-r' : ''))
+        d.appendChild(img(h.img))
+        d.appendChild(el('div', 'dz-h', h.title)).style.margin = '0'
+        var sub = el('div', 'dz-hs', h.sub)
+        if (h.artist) {
+          sub.textContent = ''
+          var a = el('a', '', h.artist.name)
+          a.addEventListener('click', function () { open({ view: 'artist', id: h.artist.id, title: h.artist.name }) })
+          sub.appendChild(a)
+          sub.appendChild(document.createTextNode(' ' + h.sub.replace(h.artist.name, '')))
+        }
+        d.appendChild(sub)
+        if (h.desc) d.appendChild(el('div', 'dz-hd', h.desc))
+        if (playable[h.type]) {
+          var b = el('a', 'dz-bigplay')
+          b.appendChild(icon('fas fa-play'))
+          b.appendChild(el('span', '', 'Lecture'))
+          b.addEventListener('click', function () { play({ type: h.type, id: h.id, title: h.title }) })
+          d.appendChild(b)
+        }
+        box.appendChild(d)
+      }
+
+      function render(data) {
+        view.innerHTML = ''
+        if (data.head) renderHead(data.head, view)
+        if (!data.sections || data.sections.length == 0) {
+          if (!data.head) view.appendChild(el('div', 'dz-msg', current.view == 'search' ? 'Aucun résultat' : 'Rien à afficher'))
+          return
+        }
+        data.sections.forEach(function (sec) {
+          if (sec.title) view.appendChild(el('div', 'dz-h', sec.title))
+          renderItems(sec, view)
+        })
+      }
+
+      /* ---------- recherche ---------- */
+      function renderSearchBox() {
+        view.innerHTML = ''
+        var box = el('div', 'dz-sbox')
+        var input = el('input')
+        input.type = 'search'
+        input.placeholder = 'Artistes, titres, podcasts...'
+        input.value = current.q || ''
+        var chips = el('div', 'dz-chips')
+        var filters = [['', 'Tout'], ['track', 'Titres'], ['artist', 'Artistes'], ['album', 'Albums'], ['playlist', 'Playlists'], ['podcast', 'Podcasts'], ['radio', 'Mixes']]
+        filters.forEach(function (f) {
+          var c = el('a', f[0] == searchFilter ? 'dz-on' : '', f[1])
+          c.addEventListener('click', function () {
+            searchFilter = f[0]
+            chips.querySelectorAll('a').forEach(function (x) { x.classList.remove('dz-on') })
+            c.classList.add('dz-on')
+            runSearch(input.value)
+          })
+          chips.appendChild(c)
+        })
+        box.appendChild(input)
+        box.appendChild(chips)
+        view.appendChild(box)
+        var results = el('div', 'dz-results')
+        view.appendChild(results)
+        input.addEventListener('input', function () {
+          clearTimeout(searchTimer)
+          searchTimer = setTimeout(function () { runSearch(input.value) }, 450)
+        })
+        input.addEventListener('keyup', function (e) { if (e.key === 'Enter') { clearTimeout(searchTimer); runSearch(input.value) } })
+        if (current.q) runSearch(current.q)
+        else results.appendChild(el('div', 'dz-msg', 'Que voulez-vous écouter ?'))
+        setTimeout(function () { input.focus() }, 50)
+      }
+      function runSearch(q) {
+        q = q.trim()
+        current.q = q
+        var results = view.querySelector('.dz-results')
+        if (!results) return
+        results.innerHTML = ''
+        if (q == '') { results.appendChild(el('div', 'dz-msg', 'Que voulez-vous écouter ?')); return }
+        results.appendChild(el('div', 'dz-msg', 'Recherche...'))
+        call({ action: 'view', view: 'search', id: searchFilter, q: q }, function (data) {
+          if (current.view != 'search' || current.q != q) return
+          results.innerHTML = ''
+          if (!data.sections.length) { results.appendChild(el('div', 'dz-msg', 'Aucun résultat')); return }
+          data.sections.forEach(function (sec) {
+            if (sec.title) results.appendChild(el('div', 'dz-h', sec.title))
+            renderItems(sec, results)
+          })
+        })
+      }
+
+      /* ---------- navigation ---------- */
+      function show(page) {
+        current = page
+        titleEl.textContent = page.title || tabTitles[page.view] || ''
+        backBtn.style.visibility = stack.length ? 'visible' : 'hidden'
+        view.scrollTop = 0
+        if (page.view == 'search') { renderSearchBox(); return }
+        message('Chargement...')
+        call({ action: 'view', view: page.view, id: page.id || '' }, function (data) {
+          if (current !== page) return
+          render(data)
+          if (page.scroll) view.scrollTop = page.scroll
+        }, function (err) { if (current === page) message(err || 'Erreur') })
+      }
+      function open(page) {
+        if (current) { current.scroll = view.scrollTop; stack.push(current) }
+        show(page)
+      }
+      function tab(name) {
+        stack = []
+        app.querySelectorAll('.dz-nav a').forEach(function (a) { a.classList.toggle('dz-on', a.dataset.v == name) })
+        show({ view: name })
+      }
+
+      backBtn.addEventListener('click', function () { if (stack.length) show(stack.pop()) })
+      app.querySelectorAll('.dz-nav a').forEach(function (a) {
+        a.addEventListener('click', function () { tab(a.dataset.v) })
+      })
+      app.querySelectorAll('[data-c]').forEach(function (a) {
+        a.addEventListener('click', function () { control(a.dataset.c) })
+      })
+      app.querySelector('.dz-toggle').addEventListener('click', function () {
+        control(playing ? 'pause' : 'resume')
+        setPlaying(!playing)
+      })
+      app.querySelector('.dz-more').addEventListener('click', function () {
+        var x = app.querySelector('.dz-extra')
+        x.classList.toggle('dz-open')
+        this.querySelector('i').className = x.classList.contains('dz-open') ? 'fas fa-chevron-down' : 'fas fa-chevron-up'
+      })
+
+      setPlaying(playing)
+      tab('home')
+    })()
+  </script>
+</div>
