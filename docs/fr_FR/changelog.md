@@ -5,6 +5,7 @@
 - État de lecture (lecture ou pause) mémorisé par Jeedom : le bouton du widget reprend le bon état après un rafraîchissement.
 - Nouvelle commande : État. Enregistrer l'équipement une fois pour la créer.
 - Le titre en cours est enregistré avant l'envoi à Alexa.
+- Volume + et − : les clics rapprochés sont regroupés en une seule commande, pour éviter les erreurs de délai et de trop-plein d'Alexa.
 - Limite : Alexa ne renvoie pas son état. Une pause faite à la voix n'est pas vue.
 
 ## 17/12/2026 — v2.4

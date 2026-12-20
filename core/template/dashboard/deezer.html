@@ -217,6 +217,24 @@
           syncLater()
         })
       }
+      // Volume : les clics rapprochés s'additionnent et partent en une seule requête (Alexa refuse les rafales)
+      var volDelta = 0, volTimer = null, volBusy = false
+      function volStep(d) {
+        volDelta += d
+        clearTimeout(volTimer)
+        volTimer = setTimeout(volFlush, 400)
+      }
+      function volFlush() {
+        if (volBusy) { volTimer = setTimeout(volFlush, 400); return }
+        var n = volDelta
+        if (n == 0) return
+        volDelta = 0
+        volBusy = true
+        call({ action: 'control', what: n > 0 ? 'vol_up' : 'vol_down', steps: Math.abs(n) }, function (r) {
+          volBusy = false
+          if (r && r.volume !== undefined) toast('Volume ' + r.volume + ' %')
+        }, function () { volBusy = false })
+      }
       function playButton(it) {
         var b = el('a', 'dz-pbtn')
         b.appendChild(icon('fas fa-play'))
@@ -419,6 +437,7 @@
             })
             return
           }
+          if (c == 'vol_up' || c == 'vol_down') return volStep(c == 'vol_up' ? 1 : -1)
           control(c)
         })
       })

@@ -79,7 +79,8 @@ try {
       throw new Exception(__('Commande inconnue', __FILE__) . ' : ' . init('what'));
     }
     if (init('what') == 'vol_up' || init('what') == 'vol_down') {
-      $target = $eqLogic->volumeTarget(init('what') == 'vol_up' ? 10 : -10);
+      $steps = max(1, min(10, intval(init('steps', 1))));
+      $target = $eqLogic->volumeTarget((init('what') == 'vol_up' ? 10 : -10) * $steps);
       answerThenRun(array('volume' => $target), function () use ($eqLogic, $target) { $eqLogic->setVolume($target); });
     }
     $what = init('what');
