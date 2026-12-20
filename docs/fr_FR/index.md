@@ -77,6 +77,8 @@ Si Alexa ne trouve pas le groupe, essayez « dans {groupe} » à la place de « 
 
 Style appli de streaming, sombre, avec une barre de navigation en bas et un mini-lecteur.
 
+Le mini-lecteur affiche le temps écoulé et la durée du titre, avec une barre de progression. Le temps avance seul dans le widget.
+
 - **Accueil** : Flow, Coups de cœur, mes playlists, nouveautés, top titres, top albums, playlists du moment, top artistes, top mixes.
 - **Explorer** : tous les genres (nouveautés, tops, artistes et mixes du genre) et tous les mixes Deezer.
 - **Rechercher** : recherche pendant la frappe, filtres Tout / Titres / Artistes / Albums / Playlists / Mixes.
@@ -105,6 +107,9 @@ Le plugin **Tuiles** propose une tuile **Deezer** (Fonction › Deezer) : lecteu
 | Commande | Type | Rôle |
 |---|---|---|
 | En cours | info | Dernière lecture lancée depuis Jeedom (« titre - artiste ») |
+| État | info | playing / paused / idle : lecture, pause ou arrêt (estimé, voir Limites) |
+| Position | info | Temps écoulé en secondes au dernier changement |
+| Durée | info | Durée du titre en secondes (0 si inconnue : playlist, album, radio) |
 | Pochette | info | Adresse de la pochette |
 | Jouer | action message | Cherche chez Deezer et lance le premier résultat exact |
 | Pause, Reprendre, Suivant, Précédent | action | Contrôle de l'Echo |

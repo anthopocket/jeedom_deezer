@@ -21,6 +21,11 @@
         <a data-c="next" title="Suivant"><i class="fas fa-step-forward"></i></a>
         <a class="dz-more" title="Plus"><i class="fas fa-chevron-up"></i></a>
       </div>
+      <div class="dz-prog">
+        <span class="dz-ptime">0:00</span>
+        <div class="dz-pbar"><i></i></div>
+        <span class="dz-pend"></span>
+      </div>
     </div>
     <div class="dz-nav">
       <a data-v="home" class="dz-on"><i class="fas fa-home"></i><span>Accueil</span></a>
@@ -102,6 +107,10 @@
     .dz-widget .dz-mcover[src=""] { visibility:hidden; }
     .dz-widget .dz-mtxt { flex:1; min-width:0; }
     .dz-widget .dz-mtitle { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dz-widget .dz-prog { display:flex; align-items:center; gap:6px; padding:0 10px 6px; font-size:10px; opacity:.7; }
+    .dz-widget .dz-pbar { flex:1; height:3px; background:rgba(255,255,255,.14); border-radius:2px; overflow:hidden; }
+    .dz-widget .dz-pbar i { display:block; height:100%; width:0; background:#a238ff; transition:width .9s linear; }
+    .dz-widget .dz-prog.dz-nodur .dz-pbar { visibility:hidden; }
     .dz-widget .dz-msub { font-size:11px; opacity:.55; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .dz-widget .dz-extra { display:none; justify-content:space-around; padding:6px 8px 0; font-size:15px; }
     .dz-widget .dz-extra.dz-open { display:flex; }
@@ -190,6 +199,26 @@
         app.querySelector('.dz-mtitle').textContent = label || ''
         app.querySelector('.dz-mcover').setAttribute('src', cover || '')
         setPlaying(true)
+        syncState()
+      }
+      // Temps : position reçue du serveur, puis avancée localement (pas de requête chaque seconde)
+      var pb = null
+      function fmt(s) { s = Math.max(0, Math.floor(s)); var r = s % 60; return Math.floor(s / 60) + ':' + (r < 10 ? '0' : '') + r }
+      function tick() {
+        if (!pb) return
+        var pos = pb.pos + (pb.state == 'playing' ? (Date.now() - pb.at) / 1000 : 0)
+        if (pb.dur > 0) pos = Math.min(pos, pb.dur)
+        app.querySelector('.dz-ptime').textContent = fmt(pos)
+        app.querySelector('.dz-pend').textContent = pb.dur > 0 ? fmt(pb.dur) : ''
+        app.querySelector('.dz-pbar i').style.width = pb.dur > 0 ? (pos / pb.dur * 100) + '%' : '0'
+        app.querySelector('.dz-prog').classList.toggle('dz-nodur', !(pb.dur > 0))
+      }
+      function syncState() {
+        call({ action: 'state' }, function (s) {
+          pb = { state: s.state, pos: s.position, dur: s.duration, at: Date.now() }
+          setPlaying(s.state == 'playing')
+          tick()
+        })
       }
       function setPlaying(p) {
         playing = p
@@ -207,6 +236,7 @@
           if (r && r.volume !== undefined) { toast('Volume ' + r.volume + ' %'); return }
           var labels = { pause: 'Pause', resume: 'Lecture', next: 'Suivant', previous: 'Précédent', vol_up: 'Volume +', vol_down: 'Volume -', shuffle: 'Aléatoire', repeat: 'Répéter' }
           toast(labels[what] || what)
+          syncState()
         })
       }
       function playButton(it) {
@@ -464,6 +494,9 @@
       })
 
       setPlaying(playing)
+      syncState()
+      setInterval(tick, 1000)
+      setInterval(syncState, 15000)
       tab('home')
     })()
   </script>

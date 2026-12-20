@@ -102,6 +102,7 @@ class deezer extends eqLogic {
         $it['img'] = $_d['album']['cover_small'] ?? '';
         $it['big'] = $_d['album']['cover_medium'] ?? '';
         $it['duration'] = self::duration($_d['duration'] ?? null);
+        $it['seconds'] = intval($_d['duration'] ?? 0);
         $it['explicit'] = !empty($_d['explicit_lyrics']) ? 1 : 0;
         $it['artist'] = $_d['artist']['name'] ?? '';
         break;
@@ -156,7 +157,7 @@ class deezer extends eqLogic {
     }
     // Mémorisé 1 h : un clic sur cet élément n'aura pas besoin de rappeler Deezer
     $known = cache::byKey('deezer::it::' . $_type . '::' . $it['id'])->getValue('');
-    $keep = array('title' => $it['title'], 'artist' => $it['artist'] ?? '', 'cover' => $it['big'], 'mine' => $it['mine'] ?? 0);
+    $keep = array('title' => $it['title'], 'artist' => $it['artist'] ?? '', 'cover' => $it['big'], 'mine' => $it['mine'] ?? 0, 'seconds' => $it['seconds'] ?? 0);
     if ($known == '' || ($keep['artist'] != '' && $keep['cover'] != '')) {
       cache::set('deezer::it::' . $_type . '::' . $it['id'], json_encode($keep), 3600);
     }
@@ -332,7 +333,7 @@ class deezer extends eqLogic {
     $it = ($known != '') ? json_decode($known, true) : null;
     if (!is_array($it) || ($_type != 'artist' && $_type != 'radio' && $_type != 'podcast' && ($it['artist'] ?? '') == '')) {
       $full = self::item($_type, self::api($_type . '/' . $id));
-      $it = array('title' => $full['title'] ?? '', 'artist' => $full['artist'] ?? '', 'cover' => $full['big'] ?? '', 'mine' => $full['mine'] ?? 0);
+      $it = array('title' => $full['title'] ?? '', 'artist' => $full['artist'] ?? '', 'cover' => $full['big'] ?? '', 'mine' => $full['mine'] ?? 0, 'seconds' => $full['seconds'] ?? 0);
     }
     $title = $it['title'];
     $artist = $it['artist'] ?? '';
@@ -349,7 +350,8 @@ class deezer extends eqLogic {
       case 'episode':  $phrase = self::phrase('tpl_episode', $title, $artist); break;
     }
     $label = ($artist != '' && $artist != $title && $_type != 'playlist') ? $title . ' - ' . $artist : $title;
-    return array('label' => $label, 'cover' => $it['cover'] ?? '', 'phrase' => $phrase, 'type' => $_type, 'id' => $id);
+    return array('label' => $label, 'cover' => $it['cover'] ?? '', 'phrase' => $phrase, 'type' => $_type, 'id' => $id,
+      'seconds' => ($_type == 'track') ? intval($it['seconds'] ?? 0) : 0);
   }
 
   /* ---------- Cibles : Echo et groupes cochés dans l'équipement ---------- */
@@ -393,12 +395,14 @@ class deezer extends eqLogic {
 
   // Envoie la phrase à Alexa et met à jour « En cours »
   public function launch($_prepared) {
-    $start = microtime(true);
-    $this->sendToAlexa($this->withTarget($_prepared['phrase']));
-    log::add('deezer', 'debug', 'Envoi à Alexa : ' . round((microtime(true) - $start) * 1000) . ' ms');
+    // Titre enregistré avant l'envoi à Alexa : il survit à un rafraîchissement de la page
     $this->checkAndUpdateCmd('nowplaying', $_prepared['label']);
     $this->checkAndUpdateCmd('cover', $_prepared['cover']);
     $this->remember(array('type' => $_prepared['type'] ?? '', 'id' => $_prepared['id'] ?? ''));
+    $this->pbSet('playing', $_prepared['seconds'] ?? 0);
+    $start = microtime(true);
+    $this->sendToAlexa($this->withTarget($_prepared['phrase']));
+    log::add('deezer', 'debug', 'Envoi à Alexa : ' . round((microtime(true) - $start) * 1000) . ' ms');
   }
 
   private function remember($_what) {
@@ -461,10 +465,11 @@ class deezer extends eqLogic {
 
   public function quick($_what) {
     $labels = array('flow' => 'Flow', 'favorites' => __('Coups de cœur', __FILE__));
-    $this->sendToAlexa($this->withTarget(self::phrase($_what == 'flow' ? 'tpl_flow' : 'tpl_favorites')));
     $this->checkAndUpdateCmd('nowplaying', $labels[$_what] ?? $_what);
     $this->checkAndUpdateCmd('cover', '');
     $this->remember(array('type' => 'quick', 'id' => $_what));
+    $this->pbSet('playing', 0);
+    $this->sendToAlexa($this->withTarget(self::phrase($_what == 'flow' ? 'tpl_flow' : 'tpl_favorites')));
     return array('label' => $labels[$_what] ?? $_what, 'cover' => '');
   }
 
@@ -516,6 +521,16 @@ class deezer extends eqLogic {
       case 'flow':
       case 'favorites':
         return $this->quick($_logicalId);
+      case 'pause':
+      case 'resume':
+      case 'next':
+      case 'previous':
+        $phrase = self::controlPhrase($_logicalId);
+        if ($phrase != '') $this->sendToAlexa($phrase);
+        if ($_logicalId == 'pause') $this->pbPause();
+        elseif ($_logicalId == 'resume') $this->pbResume();
+        else $this->pbSet('playing', 0);
+        return;
       case 'vol_up':
         return $this->setVolume($this->volumeTarget(10));
       case 'vol_down':
@@ -526,6 +541,49 @@ class deezer extends eqLogic {
         $phrase = self::controlPhrase($_logicalId);
         if ($phrase != '') $this->sendToAlexa($phrase);
     }
+  }
+
+  /* ---------- État et temps de lecture (estimés) ----------
+   * Alexa ne renvoie ni l'état ni la position : Jeedom suit les actions faites
+   * depuis le plugin (lecture, pause, reprise, suivant, bascule). Une pause faite
+   * à la voix n'est donc pas vue. */
+  private function pbRead() {
+    $pb = json_decode(cache::byKey('deezer::pb::' . $this->getId())->getValue(''), true);
+    return is_array($pb) ? $pb : array('state' => 'idle', 'seconds' => 0, 'pos' => 0, 'since' => 0);
+  }
+
+  // Position (s) à l'instant présent, plafonnée à la durée du titre si elle est connue
+  private function pbPosition($_pb) {
+    $pos = $_pb['pos'];
+    if ($_pb['state'] == 'playing' && $_pb['since'] > 0) $pos += time() - $_pb['since'];
+    if ($_pb['seconds'] > 0) $pos = min($pos, $_pb['seconds']);
+    return $pos;
+  }
+
+  // $_state : playing, paused ou idle ; $_seconds : durée du titre (0 si inconnue) ; $_pos : position de départ
+  public function pbSet($_state, $_seconds = 0, $_pos = 0) {
+    cache::set('deezer::pb::' . $this->getId(), json_encode(array(
+      'state' => $_state, 'seconds' => intval($_seconds), 'pos' => intval($_pos),
+      'since' => ($_state == 'playing') ? time() : 0)), 86400);
+    $pb = $this->pbRead();
+    $this->checkAndUpdateCmd('etat', $pb['state']);
+    $this->checkAndUpdateCmd('position', $this->pbPosition($pb));
+    $this->checkAndUpdateCmd('duree', $pb['seconds']);
+  }
+
+  private function pbPause() {
+    $pb = $this->pbRead();
+    if ($pb['state'] == 'playing') $this->pbSet('paused', $pb['seconds'], $this->pbPosition($pb));
+  }
+
+  private function pbResume() {
+    $pb = $this->pbRead();
+    if ($pb['state'] == 'paused') $this->pbSet('playing', $pb['seconds'], $pb['pos']);
+  }
+
+  public function pbNow() {
+    $pb = $this->pbRead();
+    return array('state' => $pb['state'], 'position' => $this->pbPosition($pb), 'duration' => $pb['seconds']);
   }
 
   // Volume : réglage de l'Echo / du groupe visé
@@ -585,6 +643,9 @@ class deezer extends eqLogic {
       // logicalId => array(nom, type, sous-type, visible, phrase envoyée à Alexa)
       'nowplaying' => array('En cours', 'info', 'string', 1, ''),
       'cover'      => array('Pochette', 'info', 'string', 0, ''),
+      'etat'       => array('État', 'info', 'string', 1, ''),
+      'position'   => array('Position', 'info', 'numeric', 0, ''),
+      'duree'      => array('Durée', 'info', 'numeric', 0, ''),
       'play'       => array('Jouer', 'action', 'message', 0, ''),
       'pause'      => array('Pause', 'action', 'other', 0, 'tpl_pause'),
       'resume'     => array('Reprendre', 'action', 'other', 0, 'tpl_resume'),

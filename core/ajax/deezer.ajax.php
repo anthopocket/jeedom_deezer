@@ -54,6 +54,9 @@ try {
   if ($action == 'echo') {
     ajax::success(array('name' => $eqLogic->echoName()));
   }
+  if ($action == 'state') {
+    ajax::success($eqLogic->pbNow());
+  }
   if ($action == 'play') {
     if (init('type') == 'quick') {
       $cmd = $eqLogic->getCmd('action', init('id'));
