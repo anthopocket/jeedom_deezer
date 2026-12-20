@@ -2,10 +2,10 @@
 
 ## 20/12/2026 — v2.5
 
-- État et temps de lecture, sur le modèle des lecteurs média Home Assistant : état (lecture, pause, arrêt), position et durée.
-- Widget : barre de progression et temps écoulé / durée du titre.
-- Nouvelles commandes : État, Position, Durée. Enregistrer l'équipement une fois pour les créer.
-- Limite : Alexa ne renvoie pas son état. Les pauses faites à la voix ne sont pas vues, et la position est estimée depuis les actions du plugin.
+- État de lecture (lecture ou pause) mémorisé par Jeedom : le bouton du widget reprend le bon état après un rafraîchissement.
+- Nouvelle commande : État. Enregistrer l'équipement une fois pour la créer.
+- Le titre en cours est enregistré avant l'envoi à Alexa.
+- Limite : Alexa ne renvoie pas son état. Une pause faite à la voix n'est pas vue.
 
 ## 17/12/2026 — v2.4
 
