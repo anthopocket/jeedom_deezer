@@ -199,7 +199,7 @@
         app.querySelector('.dz-mtitle').textContent = label || ''
         app.querySelector('.dz-mcover').setAttribute('src', cover || '')
         setPlaying(true)
-        syncState()
+        syncLater()
       }
       // Temps : position reçue du serveur, puis avancée localement (pas de requête chaque seconde)
       var pb = null
@@ -213,6 +213,19 @@
         app.querySelector('.dz-pbar i').style.width = pb.dur > 0 ? (pos / pb.dur * 100) + '%' : '0'
         app.querySelector('.dz-prog').classList.toggle('dz-nodur', !(pb.dur > 0))
       }
+      // Mise à jour immédiate du temps à l'écran ; le serveur confirme ensuite
+      function localState(what) {
+        if (!pb) return
+        var now = Date.now()
+        if (pb.state == 'playing') pb.pos += (now - pb.at) / 1000
+        pb.at = now
+        if (what == 'pause') pb.state = 'paused'
+        else if (what == 'resume') pb.state = 'playing'
+        else if (what == 'next' || what == 'previous') { pb.state = 'playing'; pb.pos = 0; pb.dur = 0 }
+        tick()
+      }
+      // Le serveur enregistre l'état après la réponse : on relit donc un peu plus tard
+      function syncLater() { setTimeout(syncState, 2000) }
       function syncState() {
         call({ action: 'state' }, function (s) {
           pb = { state: s.state, pos: s.position, dur: s.duration, at: Date.now() }
@@ -232,11 +245,12 @@
         call({ action: 'play', type: it.type, id: it.id }, function (r) { setNow(r.label, r.cover) })
       }
       function control(what) {
+        localState(what)
         call({ action: 'control', what: what }, function (r) {
           if (r && r.volume !== undefined) { toast('Volume ' + r.volume + ' %'); return }
           var labels = { pause: 'Pause', resume: 'Lecture', next: 'Suivant', previous: 'Précédent', vol_up: 'Volume +', vol_down: 'Volume -', shuffle: 'Aléatoire', repeat: 'Répéter' }
           toast(labels[what] || what)
-          syncState()
+          syncLater()
         })
       }
       function playButton(it) {
