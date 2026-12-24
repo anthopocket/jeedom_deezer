@@ -558,9 +558,15 @@ class deezer extends eqLogic {
   public function syncFromPlayer() {
     $t = $this->currentTarget();
     if ($t === null || !class_exists('alexaplayer')) return null;
-    $echo = eqLogic::byId($t['id']);
-    if (!is_object($echo)) return null;
-    $player = eqLogic::byLogicalId($echo->getLogicalId(), 'alexaplayer');
+    // Choix explicite dans la configuration ; à défaut, équipement dont le numéro de série correspond à l'Echo visée
+    $player = null;
+    $chosen = intval($this->getConfiguration('player'));
+    if ($chosen > 0) {
+      $player = eqLogic::byId($chosen);
+    } else {
+      $echo = eqLogic::byId($t['id']);
+      if (is_object($echo)) $player = eqLogic::byLogicalId($echo->getLogicalId(), 'alexaplayer');
+    }
     if (!is_object($player)) return null;
     $get = function ($id) use ($player) {
       $c = $player->getCmd(null, $id);

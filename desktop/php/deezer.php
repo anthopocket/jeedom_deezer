@@ -126,6 +126,16 @@ $eqLogics = eqLogic::byType($plugin->getId());
               }
               echo '</div>';
             }
+            if (class_exists('alexaplayer')) {
+              echo '<legend><i class="fas fa-compact-disc"></i> {{Lecteur Alexa (état, titre et pochette)}}</legend>';
+              echo '<div class="alert alert-info">{{Choisissez l\'équipement du plugin Alexa Lecteur qui suit l\'enceinte. Deezer recale alors son état et sa pochette sur ce qui joue réellement.}}</div>';
+              echo '<div class="form-group"><label class="col-sm-3 control-label">{{Équipement Alexa Lecteur}}</label>';
+              echo '<div class="col-sm-5"><select class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="player"><option value="">{{Aucun (estimation)}}</option>';
+              foreach (eqLogic::byType('alexaplayer', true) as $pl) {
+                echo '<option value="' . $pl->getId() . '">' . htmlspecialchars($pl->getHumanName(true, true)) . '</option>';
+              }
+              echo '</select></div></div>';
+            }
             ?>
           </fieldset>
         </form>
