@@ -557,7 +557,8 @@ class deezer extends eqLogic {
   // état réel, titre, pochette. Sans compagnon, on garde l'estimation ci-dessus.
   public function syncFromPlayer() {
     $t = $this->currentTarget();
-    if ($t === null || !class_exists('alexaplayer')) return null;
+    if ($t === null) { log::add('deezer', 'info', 'Synchro Alexa Lecteur : aucune Echo cochée'); return null; }
+    if (!class_exists('alexaplayer')) { log::add('deezer', 'info', 'Synchro Alexa Lecteur : plugin alexaplayer absent'); return null; }
     // Choix explicite dans la configuration ; à défaut, équipement dont le numéro de série correspond à l'Echo visée
     $player = null;
     $chosen = intval($this->getConfiguration('player'));
@@ -567,7 +568,7 @@ class deezer extends eqLogic {
       $echo = eqLogic::byId($t['id']);
       if (is_object($echo)) $player = eqLogic::byLogicalId($echo->getLogicalId(), 'alexaplayer');
     }
-    if (!is_object($player)) return null;
+    if (!is_object($player)) { log::add('deezer', 'info', 'Synchro Alexa Lecteur : aucun équipement compagnon trouvé (choix : ' . $chosen . ')'); return null; }
     $get = function ($id) use ($player) {
       $c = $player->getCmd(null, $id);
       return is_object($c) ? $c->execCmd() : '';
