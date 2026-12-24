@@ -132,7 +132,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
               echo '<div class="form-group"><label class="col-sm-3 control-label">{{Équipement Alexa Lecteur}}</label>';
               echo '<div class="col-sm-5"><select class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="player"><option value="">{{Aucun (estimation)}}</option>';
               foreach (eqLogic::byType('alexaplayer', true) as $pl) {
-                echo '<option value="' . $pl->getId() . '">' . htmlspecialchars($pl->getHumanName(true, true)) . '</option>';
+                echo '<option value="' . $pl->getId() . '">' . htmlspecialchars($pl->getName()) . '</option>';
               }
               echo '</select></div></div>';
             }
