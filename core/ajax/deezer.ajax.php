@@ -55,7 +55,10 @@ try {
     ajax::success(array('name' => $eqLogic->echoName()));
   }
   if ($action == 'state') {
-    ajax::success($eqLogic->pbNow());
+    $synced = $eqLogic->syncFromPlayer();
+    $now = $eqLogic->pbNow();
+    if ($synced !== null) { $now['label'] = $synced['label']; $now['cover'] = $synced['cover']; }
+    ajax::success($now);
   }
   if ($action == 'play') {
     if (init('type') == 'quick') {

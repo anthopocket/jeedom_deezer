@@ -196,7 +196,10 @@
       function syncLater() { setTimeout(syncState, 2000) }
       // Le bouton lecture / pause suit l'état mémorisé par Jeedom (aussi après un rafraîchissement)
       function syncState() {
-        call({ action: 'state' }, function (s) { setPlaying(s.state == 'playing') })
+        call({ action: 'state' }, function (s) {
+          if (s.label) setNow(s.label, s.cover)
+          else setPlaying(s.state == 'playing')
+        })
       }
       function setPlaying(p) {
         playing = p

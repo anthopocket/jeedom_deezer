@@ -553,6 +553,36 @@ class deezer extends eqLogic {
     return array('state' => ($state == 'playing' || $state == 'paused') ? $state : 'idle');
   }
 
+  // Recale Deezer sur le compagnon « Alexa Lecteur » (même numéro de série que l'Echo visé) :
+  // état réel, titre, pochette. Sans compagnon, on garde l'estimation ci-dessus.
+  public function syncFromPlayer() {
+    $t = $this->currentTarget();
+    if ($t === null || !class_exists('alexaplayer')) return null;
+    $echo = eqLogic::byId($t['id']);
+    if (!is_object($echo)) return null;
+    $player = eqLogic::byLogicalId($echo->getLogicalId(), 'alexaplayer');
+    if (!is_object($player)) return null;
+    $get = function ($id) use ($player) {
+      $c = $player->getCmd(null, $id);
+      return is_object($c) ? $c->execCmd() : '';
+    };
+    $alexaState = strtoupper($get('state'));
+    if ($alexaState == 'PLAYING') {
+      $label = $get('title');
+      $artist = $get('artist');
+      if ($artist != '') $label .= ' - ' . $artist;
+      $this->checkAndUpdateCmd('nowplaying', $label);
+      $this->checkAndUpdateCmd('cover', $get('cover'));
+      cache::set('deezer::pb::' . $this->getId(), 'playing', 86400);
+    } elseif ($alexaState == 'PAUSED') {
+      cache::set('deezer::pb::' . $this->getId(), 'paused', 86400);
+    } else {
+      cache::set('deezer::pb::' . $this->getId(), 'idle', 86400);
+    }
+    $this->checkAndUpdateCmd('etat', $alexaState == 'PLAYING' ? 'playing' : ($alexaState == 'PAUSED' ? 'paused' : 'idle'));
+    return array('label' => $get('title') . ($get('artist') != '' ? ' - ' . $get('artist') : ''), 'cover' => $get('cover'));
+  }
+
   // Volume : réglage de l'Echo / du groupe visé
   private function volumeCmd() {
     $t = $this->currentTarget();
