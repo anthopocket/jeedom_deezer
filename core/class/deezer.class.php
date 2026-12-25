@@ -545,6 +545,8 @@ class deezer extends eqLogic {
   // $_state : playing ou paused
   public function pbSet($_state) {
     cache::set('deezer::pb::' . $this->getId(), $_state, 86400);
+    // Après une action depuis Jeedom, Alexa met quelques secondes à changer : on garde le titre choisi
+    cache::set('deezer::hold::' . $this->getId(), time() + 45, 120);
     $this->checkAndUpdateCmd('etat', $_state);
   }
 
@@ -582,9 +584,12 @@ class deezer extends eqLogic {
     $title = $pi['infoText']['title'] ?? '';
     $artist = $pi['infoText']['subText1'] ?? '';
     $label = $title . ($artist != '' ? ' - ' . $artist : '');
-    if ($alexaState == 'PLAYING') {
+    $hold = intval(cache::byKey('deezer::hold::' . $this->getId())->getValue(0));
+    if ($alexaState == 'PLAYING' && time() >= $hold) {
       $this->checkAndUpdateCmd('nowplaying', $label);
       $this->checkAndUpdateCmd('cover', $pi['mainArt']['url'] ?? '');
+    }
+    if ($alexaState == 'PLAYING') {
       cache::set('deezer::pb::' . $this->getId(), 'playing', 86400);
     } elseif ($alexaState == 'PAUSED') {
       cache::set('deezer::pb::' . $this->getId(), 'paused', 86400);
