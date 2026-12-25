@@ -587,6 +587,8 @@ class deezer extends eqLogic {
       cache::set('deezer::pb::' . $this->getId(), 'idle', 86400);
     }
     $this->checkAndUpdateCmd('etat', $alexaState == 'PLAYING' ? 'playing' : ($alexaState == 'PAUSED' ? 'paused' : 'idle'));
+    $this->checkAndUpdateCmd('position', intval($get('position')));
+    $this->checkAndUpdateCmd('duree', intval($get('duree')));
     return array('label' => $get('title') . ($get('artist') != '' ? ' - ' . $get('artist') : ''), 'cover' => $get('cover'));
   }
 
@@ -648,6 +650,8 @@ class deezer extends eqLogic {
       'nowplaying' => array('En cours', 'info', 'string', 1, ''),
       'cover'      => array('Pochette', 'info', 'string', 0, ''),
       'etat'       => array('État', 'info', 'string', 1, ''),
+      'position'   => array('Position', 'info', 'numeric', 1, ''),
+      'duree'      => array('Durée', 'info', 'numeric', 1, ''),
       'play'       => array('Jouer', 'action', 'message', 0, ''),
       'pause'      => array('Pause', 'action', 'other', 0, 'tpl_pause'),
       'resume'     => array('Reprendre', 'action', 'other', 0, 'tpl_resume'),
@@ -677,10 +681,6 @@ class deezer extends eqLogic {
   }
 
   public function postSave() {
-    foreach (array('position', 'duree') as $old) {
-      $cmd = $this->getCmd(null, $old);
-      if (is_object($cmd)) $cmd->remove();
-    }
     $order = 0;
     foreach (self::cmdDefs() as $logicalId => $def) {
       $cmd = $this->getCmd(null, $logicalId);
