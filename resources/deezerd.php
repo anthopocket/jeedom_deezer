@@ -1,5 +1,5 @@
 <?php
-/* Démon Deezer : relit toutes les 60 secondes l'enceinte Alexa de chaque équipement Deezer
+/* Démon Deezer : relit toutes les 20 secondes l'enceinte Alexa de chaque équipement Deezer
  * (numéro de série saisi dans la configuration), via le démon d'Alexa Premium en loopback.
  * Après une erreur, l'équipement est mis en pause 5 minutes pour ne pas surcharger Alexa Premium. */
 require_once __DIR__ . '/../../../core/php/core.inc.php';
@@ -8,7 +8,7 @@ $pidFile = jeedom::getTmpFolder('deezer') . '/daemon.pid';
 file_put_contents($pidFile, getmypid());
 log::add('deezer_daemon', 'info', 'Démon démarré (pid ' . getmypid() . ')');
 
-$interval = 60;
+$interval = 20;
 $pauseAfterError = 300;
 $retryAt = array();
 
