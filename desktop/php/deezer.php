@@ -126,16 +126,10 @@ $eqLogics = eqLogic::byType($plugin->getId());
               }
               echo '</div>';
             }
-            if (class_exists('alexaplayer')) {
-              echo '<legend><i class="fas fa-compact-disc"></i> {{Lecteur Alexa (état, titre et pochette)}}</legend>';
-              echo '<div class="alert alert-info">{{Choisissez l\'équipement du plugin Alexa Lecteur qui suit l\'enceinte. Deezer recale alors son état et sa pochette sur ce qui joue réellement.}}</div>';
-              echo '<div class="form-group"><label class="col-sm-3 control-label">{{Équipement Alexa Lecteur}}</label>';
-              echo '<div class="col-sm-5"><select class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="player"><option value="">{{Aucun (estimation)}}</option>';
-              foreach (eqLogic::byType('alexaplayer', true) as $pl) {
-                echo '<option value="' . $pl->getId() . '">' . htmlspecialchars($pl->getName()) . '</option>';
-              }
-              echo '</select></div></div>';
-            }
+            echo '<legend><i class="fas fa-compact-disc"></i> {{Lecture Alexa (état, titre, pochette, temps)}}</legend>';
+            echo '<div class="alert alert-info">{{Saisissez le numéro de série de l\'enceinte qui joue la musique (Alexa > Appareils > votre Echo). Deezer relit alors toutes les minutes ce qui joue réellement et met à jour pause, titre, pochette et temps.}}</div>';
+            echo '<div class="form-group"><label class="col-sm-3 control-label">{{Numéro de série de l\'enceinte}}</label>';
+            echo '<div class="col-sm-5"><input type="text" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="serial" placeholder="G0911M0793220TXM"></div></div>';
             ?>
           </fieldset>
         </form>

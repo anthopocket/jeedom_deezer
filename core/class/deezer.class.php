@@ -553,33 +553,38 @@ class deezer extends eqLogic {
     return array('state' => ($state == 'playing' || $state == 'paused') ? $state : 'idle');
   }
 
-  // Recale Deezer sur le compagnon « Alexa Lecteur » (même numéro de série que l'Echo visé) :
-  // état réel, titre, pochette. Sans compagnon, on garde l'estimation ci-dessus.
-  public function syncFromPlayer() {
-    $t = $this->currentTarget();
-    if ($t === null) { log::add('deezer', 'info', 'Synchro Alexa Lecteur : aucune Echo cochée'); return null; }
-    if (!class_exists('alexaplayer')) { log::add('deezer', 'info', 'Synchro Alexa Lecteur : plugin alexaplayer absent'); return null; }
-    // Choix explicite dans la configuration ; à défaut, équipement dont le numéro de série correspond à l'Echo visée
-    $player = null;
-    $chosen = intval($this->getConfiguration('player'));
-    if ($chosen > 0) {
-      $player = eqLogic::byId($chosen);
-    } else {
-      $echo = eqLogic::byId($t['id']);
-      if (is_object($echo)) $player = eqLogic::byLogicalId($echo->getLogicalId(), 'alexaplayer');
+  /* ---------- Lecture Alexa : état, titre, pochette, temps ----------
+   * Le démon de ce plugin interroge le démon d'Alexa Premium (loopback) pour l'enceinte
+   * dont le numéro de série est saisi dans la configuration de l'équipement. */
+  public static function daemonGet($path) {
+    $port = intval(config::byKey('daemon_port', 'alexaapiv2', 3467));
+    $ch = curl_init('http://127.0.0.1:' . $port . '/' . ltrim($path, '/'));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12]);
+    $res = curl_exec($ch);
+    $err = curl_errno($ch) ? curl_error($ch) : null;
+    curl_close($ch);
+    if ($err !== null) throw new Exception('Démon Alexa Premium injoignable : ' . $err);
+    $json = json_decode($res, true);
+    if (!is_array($json)) throw new Exception('Réponse invalide du démon Alexa Premium');
+    if (isset($json['code']) && intval($json['code']) >= 400) {
+      throw new Exception('Erreur démon Alexa Premium : ' . ($json['message'] ?? $json['code']));
     }
-    if (!is_object($player)) { log::add('deezer', 'info', 'Synchro Alexa Lecteur : aucun équipement compagnon trouvé (choix : ' . $chosen . ')'); return null; }
-    $get = function ($id) use ($player) {
-      $c = $player->getCmd(null, $id);
-      return is_object($c) ? $c->execCmd() : '';
-    };
-    $alexaState = strtoupper($get('state'));
+    return $json;
+  }
+
+  // Lit l'enceinte et met à jour les commandes Deezer
+  public function pollPlayer() {
+    $serial = trim($this->getConfiguration('serial', ''));
+    if ($serial === '') return;
+    $r = self::daemonGet('getPlayerInfo?device=' . urlencode($serial));
+    $pi = $r['data']['playerInfo'] ?? array();
+    $alexaState = strtoupper($pi['state'] ?? '');
+    $title = $pi['infoText']['title'] ?? '';
+    $artist = $pi['infoText']['subText1'] ?? '';
+    $label = $title . ($artist != '' ? ' - ' . $artist : '');
     if ($alexaState == 'PLAYING') {
-      $label = $get('title');
-      $artist = $get('artist');
-      if ($artist != '') $label .= ' - ' . $artist;
       $this->checkAndUpdateCmd('nowplaying', $label);
-      $this->checkAndUpdateCmd('cover', $get('cover'));
+      $this->checkAndUpdateCmd('cover', $pi['mainArt']['url'] ?? '');
       cache::set('deezer::pb::' . $this->getId(), 'playing', 86400);
     } elseif ($alexaState == 'PAUSED') {
       cache::set('deezer::pb::' . $this->getId(), 'paused', 86400);
@@ -587,9 +592,38 @@ class deezer extends eqLogic {
       cache::set('deezer::pb::' . $this->getId(), 'idle', 86400);
     }
     $this->checkAndUpdateCmd('etat', $alexaState == 'PLAYING' ? 'playing' : ($alexaState == 'PAUSED' ? 'paused' : 'idle'));
-    $this->checkAndUpdateCmd('position', intval($get('position')));
-    $this->checkAndUpdateCmd('duree', intval($get('duree')));
-    return array('label' => $get('title') . ($get('artist') != '' ? ' - ' . $get('artist') : ''), 'cover' => $get('cover'));
+    $this->checkAndUpdateCmd('position', intval($pi['progress']['mediaProgress'] ?? 0));
+    $this->checkAndUpdateCmd('duree', intval($pi['progress']['mediaLength'] ?? 0));
+  }
+
+  /* ---------- Démon ---------- */
+  public static function deamon_info() {
+    $return = array('log' => 'deezer_daemon', 'state' => 'nok', 'launchable' => 'ok', 'launchable_message' => '', 'auto' => 1);
+    $pidFile = jeedom::getTmpFolder('deezer') . '/daemon.pid';
+    if (file_exists($pidFile)) {
+      $pid = intval(trim(file_get_contents($pidFile)));
+      if ($pid > 0 && posix_kill($pid, 0)) $return['state'] = 'ok';
+    }
+    return $return;
+  }
+
+  public static function deamon_start() {
+    self::deamon_stop();
+    $cmd = 'php ' . __DIR__ . '/../../resources/deezerd.php >> ' . log::getPathToLog('deezer_daemon') . ' 2>&1 &';
+    exec($cmd);
+    sleep(2);
+    if (self::deamon_info()['state'] !== 'ok') {
+      throw new Exception('Le démon Deezer n\'a pas démarré');
+    }
+  }
+
+  public static function deamon_stop() {
+    $pidFile = jeedom::getTmpFolder('deezer') . '/daemon.pid';
+    if (file_exists($pidFile)) {
+      $pid = intval(trim(file_get_contents($pidFile)));
+      if ($pid > 0) posix_kill($pid, 15);
+      unlink($pidFile);
+    }
   }
 
   // Volume : réglage de l'Echo / du groupe visé
