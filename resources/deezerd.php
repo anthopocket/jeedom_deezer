@@ -22,27 +22,32 @@ while (true) {
 		$eqs = eqLogic::byType('deezer', true);
 		$eqsAt = $now;
 	}
-	foreach ($eqs as $eq) {
-		$id = $eq->getId();
-		if (trim($eq->getConfiguration('serial', '')) === '') continue;
-		if (isset($retryAt[$id]) && $now < $retryAt[$id]) continue;
-		$asked = intval(cache::byKey('deezer::pollat::' . $id)->getValue(0));
-		$due = isset($nextAt[$id]) ? $nextAt[$id] : 0;
-		if ($asked > 0 && $asked <= $now) {
-			$due = 0;
-			cache::delete('deezer::pollat::' . $id);
+	try {
+		foreach ($eqs as $eq) {
+			$id = $eq->getId();
+			if (trim($eq->getConfiguration('serial', '')) === '') continue;
+			if (isset($retryAt[$id]) && $now < $retryAt[$id]) continue;
+			$asked = intval(cache::byKey('deezer::pollat::' . $id)->getValue(0));
+			$due = isset($nextAt[$id]) ? $nextAt[$id] : 0;
+			if ($asked > 0 && $asked <= $now) {
+				$due = 0;
+				cache::delete('deezer::pollat::' . $id);
+			}
+			if ($now < $due) continue;
+			$nextAt[$id] = $now + $interval;
+			try {
+				$eq->pollPlayer();
+				$eq->clearError();
+				unset($retryAt[$id]);
+			} catch (Throwable $e) {
+				$retryAt[$id] = time() + $pauseAfterError;
+				try { $eq->reportError($e->getMessage()); } catch (Throwable $ignored) { }
+				log::add('deezer_daemon', 'warning', $eq->getHumanName() . ' : ' . $e->getMessage() . ' (nouvel essai dans 1 min)');
+			}
 		}
-		if ($now < $due) continue;
-		$nextAt[$id] = $now + $interval;
-		try {
-			$eq->pollPlayer();
-			$eq->clearError();
-			unset($retryAt[$id]);
-		} catch (Exception $e) {
-			$retryAt[$id] = time() + $pauseAfterError;
-			$eq->reportError($e->getMessage());
-			log::add('deezer_daemon', 'warning', $eq->getHumanName() . ' : ' . $e->getMessage() . ' (nouvel essai dans 1 min)');
-		}
+	} catch (Throwable $t) {
+		// Le démon ne doit jamais s'arrêter : on journalise et on continue
+		log::add('deezer_daemon', 'error', 'Erreur interne : ' . $t->getMessage());
 	}
 	sleep(1);
 }
