@@ -1,5 +1,9 @@
 # Changelog
 
+## 28/12/2026 — v2.6
+
+- Après un changement ou un lancement depuis le plugin, le titre et la pochette se mettent à jour au bout de 20 s au lieu de 45 s.
+
 ## 20/12/2026 — v2.5
 
 - État de lecture (lecture ou pause) mémorisé par Jeedom : le bouton du widget reprend le bon état après un rafraîchissement.

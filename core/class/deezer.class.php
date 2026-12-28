@@ -546,7 +546,7 @@ class deezer extends eqLogic {
   public function pbSet($_state) {
     cache::set('deezer::pb::' . $this->getId(), $_state, 86400);
     // Après une action depuis Jeedom, Alexa met quelques secondes à changer : on garde le titre choisi
-    cache::set('deezer::hold::' . $this->getId(), time() + 45, 120);
+    cache::set('deezer::hold::' . $this->getId(), time() + 20, 120);
     $this->checkAndUpdateCmd('etat', $_state);
   }
 
