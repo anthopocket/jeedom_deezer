@@ -2,8 +2,7 @@
 
 ## 28/12/2026 — v2.6
 
-- L'enceinte est relue moins souvent et au bon moment : à la fin du morceau en cours (+3 s) pour le titre suivant, chaque minute quand rien ne joue, et 20 s après chaque action faite depuis le plugin (lecture, pause, suivant…). Avant : toutes les 20 s, et jusqu'à 65 s après une action.
-- Redémarrer le démon après la mise à jour.
+- Après un changement ou un lancement depuis le plugin, l'enceinte est relue 20 s pile après l'action : titre, pochette et état à jour en 20 s (avant : attente de 45 s puis jusqu'à 20 s de plus). Redémarrer le démon après la mise à jour.
 
 ## 20/12/2026 — v2.5
 

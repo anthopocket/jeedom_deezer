@@ -547,7 +547,7 @@ class deezer extends eqLogic {
     cache::set('deezer::pb::' . $this->getId(), $_state, 86400);
     // Après une action depuis Jeedom, Alexa met quelques secondes à changer : on garde le titre choisi
     cache::set('deezer::hold::' . $this->getId(), time() + 18, 120);
-    cache::set('deezer::pollat::' . $this->getId(), time() + 20, 120); // à chaque action : le démon relit l'enceinte 20 s après
+    cache::set('deezer::pollat::' . $this->getId(), time() + 20, 120); // le démon relit l'enceinte 20 s après l'action
     $this->checkAndUpdateCmd('etat', $_state);
   }
 
@@ -575,11 +575,10 @@ class deezer extends eqLogic {
     return $json;
   }
 
-  // Lit l'enceinte et met à jour les commandes Deezer.
-  // Renvoie dans combien de secondes la relire : à la fin du morceau en cours (+3 s), sinon dans 1 min.
+  // Lit l'enceinte et met à jour les commandes Deezer
   public function pollPlayer() {
     $serial = trim($this->getConfiguration('serial', ''));
-    if ($serial === '') return 60;
+    if ($serial === '') return;
     $r = self::daemonGet('getPlayerInfo?device=' . urlencode($serial));
     $pi = $r['data']['playerInfo'] ?? array();
     $alexaState = strtoupper($pi['state'] ?? '');
@@ -599,16 +598,8 @@ class deezer extends eqLogic {
       cache::set('deezer::pb::' . $this->getId(), 'idle', 86400);
     }
     $this->checkAndUpdateCmd('etat', $alexaState == 'PLAYING' ? 'playing' : ($alexaState == 'PAUSED' ? 'paused' : 'idle'));
-    $pos = intval($pi['progress']['mediaProgress'] ?? 0);
-    $len = intval($pi['progress']['mediaLength'] ?? 0);
-    $this->checkAndUpdateCmd('position', $pos);
-    $this->checkAndUpdateCmd('duree', $len);
-    if ($alexaState == 'PLAYING' && $len > 0 && $len >= $pos) {
-      $left = $len - $pos;
-      if ($len > 36000) $left = intdiv($left, 1000); // Alexa donne parfois des millisecondes
-      return max(5, min(600, $left + 3));
-    }
-    return 60;
+    $this->checkAndUpdateCmd('position', intval($pi['progress']['mediaProgress'] ?? 0));
+    $this->checkAndUpdateCmd('duree', intval($pi['progress']['mediaLength'] ?? 0));
   }
 
   // Erreur de lecture Alexa : la commande ne change qu'au début et à la fin d'une panne (un seul déclenchement de scénario)
