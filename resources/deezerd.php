@@ -9,7 +9,7 @@ file_put_contents($pidFile, getmypid());
 log::add('deezer_daemon', 'info', 'Démon démarré (pid ' . getmypid() . ')');
 
 $interval = 20;
-$pauseAfterError = 300;
+$pauseAfterError = 60;
 $retryAt = array();
 
 while (true) {
@@ -22,7 +22,7 @@ while (true) {
 			unset($retryAt[$id]);
 		} catch (Exception $e) {
 			$retryAt[$id] = time() + $pauseAfterError;
-			log::add('deezer_daemon', 'warning', $eq->getHumanName() . ' : ' . $e->getMessage() . ' (nouvel essai dans 5 min)');
+			log::add('deezer_daemon', 'warning', $eq->getHumanName() . ' : ' . $e->getMessage() . ' (nouvel essai dans 1 min)');
 		}
 	}
 	sleep($interval);
