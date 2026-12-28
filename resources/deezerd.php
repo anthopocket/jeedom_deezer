@@ -1,5 +1,5 @@
 <?php
-/* Démon Deezer : relit toutes les 20 secondes l'enceinte Alexa de chaque équipement Deezer
+/* Démon Deezer : relit toutes les 20 secondes (et 20 s après une action faite depuis le plugin) l'enceinte Alexa de chaque équipement Deezer
  * (numéro de série saisi dans la configuration), via le démon d'Alexa Premium en loopback.
  * Après une erreur, l'équipement est mis en pause 5 minutes pour ne pas surcharger Alexa Premium. */
 require_once __DIR__ . '/../../../core/php/core.inc.php';
@@ -11,12 +11,29 @@ log::add('deezer_daemon', 'info', 'Démon démarré (pid ' . getmypid() . ')');
 $interval = 20;
 $pauseAfterError = 60;
 $retryAt = array();
+$nextAt = array();
+$eqs = array();
+$eqsAt = 0;
 
+// Boucle à la seconde : chaque enceinte est relue toutes les 20 s, et 20 s pile après une action faite depuis le plugin
 while (true) {
-	foreach (eqLogic::byType('deezer', true) as $eq) {
+	$now = time();
+	if ($now - $eqsAt >= 60) { // liste des équipements relue chaque minute
+		$eqs = eqLogic::byType('deezer', true);
+		$eqsAt = $now;
+	}
+	foreach ($eqs as $eq) {
 		$id = $eq->getId();
 		if (trim($eq->getConfiguration('serial', '')) === '') continue;
-		if (isset($retryAt[$id]) && time() < $retryAt[$id]) continue;
+		if (isset($retryAt[$id]) && $now < $retryAt[$id]) continue;
+		$asked = intval(cache::byKey('deezer::pollat::' . $id)->getValue(0));
+		$due = isset($nextAt[$id]) ? $nextAt[$id] : 0;
+		if ($asked > 0 && $asked <= $now) {
+			$due = 0;
+			cache::delete('deezer::pollat::' . $id);
+		}
+		if ($now < $due) continue;
+		$nextAt[$id] = $now + $interval;
 		try {
 			$eq->pollPlayer();
 			$eq->clearError();
@@ -27,5 +44,5 @@ while (true) {
 			log::add('deezer_daemon', 'warning', $eq->getHumanName() . ' : ' . $e->getMessage() . ' (nouvel essai dans 1 min)');
 		}
 	}
-	sleep($interval);
+	sleep(1);
 }

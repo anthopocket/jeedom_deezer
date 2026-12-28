@@ -2,7 +2,7 @@
 
 ## 28/12/2026 — v2.6
 
-- Après un changement ou un lancement depuis le plugin, le titre et la pochette se mettent à jour au bout de 20 s au lieu de 45 s.
+- Après un changement ou un lancement depuis le plugin, l'enceinte est relue 20 s pile après l'action : titre, pochette et état à jour en 20 s (avant : attente de 45 s puis jusqu'à 20 s de plus). Redémarrer le démon après la mise à jour.
 
 ## 20/12/2026 — v2.5
 
