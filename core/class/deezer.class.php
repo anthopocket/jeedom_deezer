@@ -601,6 +601,20 @@ class deezer extends eqLogic {
     $this->checkAndUpdateCmd('duree', intval($pi['progress']['mediaLength'] ?? 0));
   }
 
+  // Erreur de lecture Alexa : la commande ne change qu'au début et à la fin d'une panne (un seul déclenchement de scénario)
+  public function reportError($_msg) {
+    if ($this->getCmdValue('erreur') === '') $this->checkAndUpdateCmd('erreur', $_msg);
+  }
+
+  public function clearError() {
+    if ($this->getCmdValue('erreur') !== '') $this->checkAndUpdateCmd('erreur', '');
+  }
+
+  private function getCmdValue($_logicalId) {
+    $c = $this->getCmd(null, $_logicalId);
+    return is_object($c) ? (string) $c->execCmd() : '';
+  }
+
   /* ---------- Démon ---------- */
   public static function deamon_info() {
     $return = array('log' => 'deezer_daemon', 'state' => 'nok', 'launchable' => 'ok', 'launchable_message' => '', 'auto' => 1);
@@ -691,6 +705,7 @@ class deezer extends eqLogic {
       'etat'       => array('État', 'info', 'string', 1, ''),
       'position'   => array('Position', 'info', 'numeric', 1, ''),
       'duree'      => array('Durée', 'info', 'numeric', 1, ''),
+      'erreur'     => array('Erreur Alexa', 'info', 'string', 1, ''),
       'play'       => array('Jouer', 'action', 'message', 0, ''),
       'pause'      => array('Pause', 'action', 'other', 0, 'tpl_pause'),
       'resume'     => array('Reprendre', 'action', 'other', 0, 'tpl_resume'),

@@ -19,9 +19,11 @@ while (true) {
 		if (isset($retryAt[$id]) && time() < $retryAt[$id]) continue;
 		try {
 			$eq->pollPlayer();
+			$eq->clearError();
 			unset($retryAt[$id]);
 		} catch (Exception $e) {
 			$retryAt[$id] = time() + $pauseAfterError;
+			$eq->reportError($e->getMessage());
 			log::add('deezer_daemon', 'warning', $eq->getHumanName() . ' : ' . $e->getMessage() . ' (nouvel essai dans 1 min)');
 		}
 	}
