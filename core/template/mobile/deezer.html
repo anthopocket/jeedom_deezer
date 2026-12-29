@@ -407,6 +407,7 @@
       /* ---------- navigation ---------- */
       function show(page) {
         current = page
+        try { localStorage.setItem('dz_page_' + id, JSON.stringify({ view: page.view, id: page.id || '', title: page.title || '', q: page.q || '' })) } catch (e) { }
         titleEl.textContent = page.title || tabTitles[page.view] || ''
         backBtn.style.visibility = stack.length ? 'visible' : 'hidden'
         view.scrollTop = 0
@@ -499,7 +500,11 @@
       setPlaying(playing)
       syncState()
       setInterval(syncState, 15000)
-      tab('home')
+      // Reprendre la page qu'on regardait (playlist, album...) au lieu de revenir à l'accueil
+      var saved = null
+      try { saved = JSON.parse(localStorage.getItem('dz_page_' + id)) } catch (e) { }
+      if (saved && saved.view) show(saved)
+      else tab('home')
     })()
   </script>
 </div>
