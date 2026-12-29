@@ -521,11 +521,24 @@ class deezer extends eqLogic {
         return $this->quick($_logicalId);
       case 'pause':
       case 'resume':
-      case 'next':
-      case 'previous':
         $phrase = self::controlPhrase($_logicalId);
         if ($phrase != '') $this->sendToAlexa($phrase);
         $this->pbSet($_logicalId == 'pause' ? 'paused' : 'playing');
+        return;
+      case 'next':
+      case 'previous':
+        // Piste suivante / précédente : commande directe sur la session (suit la file de l'album),
+        // sinon la phrase vocale en secours
+        $serial = trim($this->getConfiguration('serial', ''));
+        try {
+          if ($serial == '') throw new Exception('numéro de série non renseigné');
+          self::daemonGet('controlSession?device=' . urlencode($serial) . '&command=' . $_logicalId);
+        } catch (Exception $e) {
+          log::add('deezer', 'warning', 'Commande directe impossible (' . $e->getMessage() . '), phrase vocale utilisée');
+          $phrase = self::controlPhrase($_logicalId);
+          if ($phrase != '') $this->sendToAlexa($phrase);
+        }
+        $this->pbSet('playing');
         return;
       case 'vol_up':
         return $this->setVolume($this->volumeTarget(10));
