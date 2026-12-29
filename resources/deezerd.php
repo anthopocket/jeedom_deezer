@@ -8,6 +8,13 @@ $pidFile = jeedom::getTmpFolder('deezer') . '/daemon.pid';
 file_put_contents($pidFile, getmypid());
 log::add('deezer_daemon', 'info', 'Démon démarré (pid ' . getmypid() . ')');
 
+// Si PHP s'arrête tout seul (erreur fatale, mémoire), on le note dans le log avant de mourir
+register_shutdown_function(function () {
+	$err = error_get_last();
+	$msg = $err ? ' : ' . $err['message'] . ' (' . basename($err['file']) . ':' . $err['line'] . ')' : '';
+	log::add('deezer_daemon', 'error', 'Démon arrêté' . $msg);
+});
+
 $interval = 20;
 $pauseAfterError = 60;
 $retryAt = array();
@@ -18,11 +25,11 @@ $eqsAt = 0;
 // Boucle à la seconde : chaque enceinte est relue toutes les 20 s, et 20 s pile après une action faite depuis le plugin
 while (true) {
 	$now = time();
-	if ($now - $eqsAt >= 60) { // liste des équipements relue chaque minute
-		$eqs = eqLogic::byType('deezer', true);
-		$eqsAt = $now;
-	}
 	try {
+		if ($now - $eqsAt >= 60) { // liste des équipements relue chaque minute
+			$eqs = eqLogic::byType('deezer', true);
+			$eqsAt = $now;
+		}
 		foreach ($eqs as $eq) {
 			$id = $eq->getId();
 			if (trim($eq->getConfiguration('serial', '')) === '') continue;
@@ -47,7 +54,7 @@ while (true) {
 		}
 	} catch (Throwable $t) {
 		// Le démon ne doit jamais s'arrêter : on journalise et on continue
-		log::add('deezer_daemon', 'error', 'Erreur interne : ' . $t->getMessage());
+		log::add('deezer_daemon', 'error', 'Erreur interne : ' . $t->getMessage() . ' (' . basename($t->getFile()) . ':' . $t->getLine() . ')');
 	}
 	sleep(1);
 }
